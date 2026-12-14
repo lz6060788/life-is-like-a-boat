@@ -33,6 +33,9 @@
       <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
     </button>
   </nav>
+  <button id="minimap" aria-haspopup="dialog" aria-label="随航小地图，展开海图" title="展开海图 (M)">
+    <canvas width="360" height="360" aria-hidden="true"></canvas>
+  </button>
   <aside class="instruments">
     <svg viewBox="0 0 80 80" aria-label="船头航向">
       <circle cx="40" cy="40" r="32" stroke-width=".9" opacity=".65" fill="none" stroke="currentColor" stroke-dasharray="181 20" transform="rotate(-72 40 40)"/>
@@ -83,15 +86,22 @@
   <dialog id="chart" aria-labelledby="chart-title">
     <form method="dialog">
       <button class="dismiss" aria-label="关闭海图"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button>
-      <h2 id="chart-title">附近海图</h2>
+      <div class="chart-head">
+        <h2 id="chart-title">航行海图</h2>
+        <div class="chart-view" role="group" aria-label="海图范围">
+          <button type="button" id="local">近海</button>
+          <button type="button" id="regional">远海</button>
+        </div>
+      </div>
       <div id="plot">
         <canvas width="448" height="360" aria-label="海图以船为中心，正北朝上"></canvas>
+        <div id="scale"></div>
         <div id="marks"></div>
         <svg id="vessel" viewBox="0 0 26 30" aria-label="船首方向">
           <path d="M13 2 23 27 13 22 3 27Z" fill="#ff895f" stroke="#fff6e7" stroke-width="2"/>
         </svg>
       </div>
-      <div class="legend"><span>点选地标，在罗盘上标出方向</span><button id="unmark" value="clear">取消标记</button></div>
+      <div class="legend"><span>点选地标导航</span><button id="port" type="button">标记母港</button><button id="unmark" value="clear">取消标记</button></div>
     </form>
   </dialog>
   <dialog aria-labelledby="guide-title">
@@ -106,7 +116,7 @@
         <div><dt>快速减速</dt><dd>空格键</dd></div>
         <div><dt>拖动掌舵</dt><dd>拖得越远，航速越快</dd></div>
         <div><dt>拉近 · 拉远</dt><dd>滚轮或双指缩放</dd></div>
-        <div><dt>附近海图</dt><dd>M 或地图按钮</dd></div>
+        <div><dt>近海 · 远海导航</dt><dd>M 或点小地图</dd></div>
         <div><dt>返回月牙环礁</dt><dd>R</dd></div>
       </dl>
       <button type="button" class="guide-link" id="watch">

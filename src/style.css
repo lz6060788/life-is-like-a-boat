@@ -17,6 +17,9 @@ nav:has(#time.moon) button{background-color:#09223c91}
 nav:has(#time.moon) button:is(:hover,:focus-visible){background-color:#225274bd}
 button{display:grid;place-items:center;cursor:pointer;color:inherit;font:inherit;background:#15577638;border:1px solid #edfcff66;border-radius:100%;width:39px;height:39px;padding:0;transition:background .25s;backdrop-filter:blur(8px)}
 button:hover,button:focus-visible{background:#cbe5ef42}
+#minimap{position:absolute;right:var(--pad);top:calc(max(var(--pad),env(safe-area-inset-top)) + 56px);width:clamp(145px,12.5vw,182px);height:auto;aspect-ratio:1;border:1px solid #fff5cd9c;background:radial-gradient(circle,#18607bba,#0a354ad9 63%,#082739dd 64%,#103849e8);box-shadow:0 3px 16px #04335342,inset 0 0 0 3px #e5f8fa20;overflow:hidden}
+#minimap canvas{display:block;width:100%;min-width:0;pointer-events:none}
+#minimap:is(:hover,:focus-visible){border-color:#ffe1a0;box-shadow:0 3px 18px #06284077,inset 0 0 0 3px #ffe1a048}
 button svg,footer svg{fill:none;stroke:currentColor;stroke-width:1.75;width:20px;stroke-linejoin:round;stroke-linecap:round}
 #sound[aria-pressed=true] #silent,#sound[aria-pressed=false] #playing{display:none}
 #time.moon g,#time:not(.moon) svg>path{display:none}
@@ -54,16 +57,26 @@ dialog{background:#0b4155e8;backdrop-filter:blur(24px);border:1px solid #fff4;bo
 dialog::backdrop{background:#06232e39}
 .dismiss{position:absolute;right:15px;top:15px;background:none;border:none}
 #chart{width:min(610px,94vw);padding:clamp(17px,4vw,28px);max-height:94dvh}
-#plot{position:relative;margin:22px 0 14px;border-radius:13px;overflow:hidden;background:#104d66;isolation:isolate}
+.chart-head,.chart-view{display:flex;align-items:center}
+.chart-head{gap:clamp(10px,3vw,22px)}
+.chart-view{gap:2px;border-radius:20px;padding:3px;background:#072f4288}
+.chart-view button{width:auto;height:28px;border-radius:20px;border:0;background:none;padding:0 13px;font-size:13px;letter-spacing:.08em}
+.chart-view button[aria-pressed=true]{background:#ffedc9;color:#104256}
+.chart-view button[aria-pressed=false]:hover{color:#ffdc9c}
+#plot{position:relative;margin:18px 0 12px;border-radius:13px;overflow:hidden;background:radial-gradient(ellipse at center,#165672,#0b3b55);isolation:isolate}
+#scale{position:absolute;left:12px;bottom:12px;width:11.1607%;font:12px Georgia,serif;text-shadow:0 1px 3px #002f43;white-space:nowrap;text-align:center;pointer-events:none}
+#scale:after{content:"";display:block;height:4px;border:1px solid #ffedc9;border-top:0;margin-top:3px}
 #plot canvas{display:block;width:100%}
 #plot:before{content:"";position:absolute;inset:0;background:linear-gradient(#efffee18 1px,transparent 1px),linear-gradient(90deg,#efffee18 1px,transparent 1px);background-size:11.1607% 13.8889%;background-position:center;pointer-events:none}
 #plot:after{content:"↑ N";position:absolute;right:12px;top:10px;font:small Georgia,serif;color:#fffeeb}
 #vessel{position:absolute;top:50%;left:50%;width:21px;translate:-50% -50%;pointer-events:none;filter:drop-shadow(0 1px 4px #072932)}
-#marks button{position:absolute;width:max-content;max-width:25%;height:auto;translate:-50% 0;transform:translate(var(--shift,0px),var(--lift,7px));font-size:clamp(11px,2.75vw,13px);padding:3px 6px;white-space:nowrap;letter-spacing:.04em;background:#0a384ce0;border:1px solid #d0e9e56b;border-radius:6px}
+#marks button{position:absolute;width:max-content;height:auto;translate:-50% 0;transform:translate(var(--shift,0px),var(--lift,7px));font-size:clamp(11px,2.75vw,13px);padding:3px 6px;white-space:nowrap;letter-spacing:.04em;background:#0a384ce0;border:1px solid #d0e9e56b;border-radius:6px}
 #marks button:before{content:"";position:absolute;top:-4px;width:7px;height:7px;transform:translate(calc(-1 * var(--shift,0px)),calc(-1 * var(--lift,7px))) rotate(45deg);background:#ffe2ac;box-shadow:0 0 0 1px #62471c85}
 #marks button:hover,#marks button:focus-visible,#marks button[aria-pressed=true]{color:#073c51;background:#ffe2ac}
 .legend{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:#d5eeed}
-#unmark{height:auto;width:auto;background:transparent;border:0;border-radius:6px;color:#ffdb97;padding:5px;flex-shrink:0;font-size:13px}
+#port,#unmark{height:auto;width:auto;background:transparent;border:0;border-radius:6px;color:#ffdb97;padding:5px;flex-shrink:0;font-size:13px}
+#port{margin-left:auto}
+#port:hover,#unmark:enabled:hover{background:#fff2}
 #unmark:disabled{opacity:.45;cursor:default}
 #distance{color:#ffdf9d;font-size:12px;text-shadow:0 1px 3px #002f43}
 p{opacity:.8;line-height:1.8;margin:18px 0}
@@ -87,12 +100,16 @@ dialog:has(#routes:not([hidden])){width:min(495px,94vw);max-height:94dvh}
 @media(max-width:450px),(max-height:600px){dialog[aria-labelledby="guide-title"]{padding:22px}.route-list{gap:7px}.route-list button{padding:8px 0}dl div{padding:7px 0}}
 #loading{position:fixed;inset:0;display:grid;place-items:center;font:18px SimSun,serif;letter-spacing:.16em;background:#15597d;pointer-events:none;transition:opacity .4s}
 @media(pointer:coarse),(max-width:670px){
+  #minimap{width:clamp(104px,26vw,136px);top:calc(max(var(--pad),env(safe-area-inset-top)) + 46px)}
   header{gap:8px}.mark{width:33px}h1{font-size:17px}#coords{letter-spacing:.04em;font-size:10px;margin-top:4px}
   nav{gap:6px}nav button{width:34px;height:34px}nav svg{width:17px}
   footer{display:none}#touch-tip{display:block}
   aside{gap:1px;bottom:14px}aside svg{width:64px}#speed{font-size:26px}
 }
 @media(max-height:520px){:root{--pad:14px}aside svg{width:58px}aside{bottom:6px}#touch-tip{bottom:22px}}
+@media(max-height:520px){#minimap{width:clamp(84px,24vh,113px)}}
+@media(max-width:425px){.chart-head h2{font-size:17px}.chart-view button{padding:0 10px}#chart .dismiss{top:13px;right:8px}#port,#unmark{padding:5px 2px;font-size:12px}#scale{left:8px;bottom:9px;font-size:10px}}
 @media(max-width:382px){.mark{display:none}#touch-tip{font-size:11px}.legend{font-size:11px}}
 @media(max-width:332px){nav{gap:3px}nav button{width:31px;height:31px}h1{letter-spacing:.06em}}
+@media(max-width:360px){.instruments:has(#distance:not([hidden]))~#touch-tip{display:none}.chart-head{gap:6px}.chart-view button{padding:0 7px}}
 @media(max-height:640px) and (orientation:landscape){#chart{width:min(95vw, max(312px,90vh));padding:16px}#plot{margin:14px 0 4px}}
