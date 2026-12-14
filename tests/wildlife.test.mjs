@@ -253,6 +253,26 @@ test('switching observation routes releases the previous flock and its splashes'
   for (const sound of ['tern','dive','splash','breath','fluke']) assert.ok(sounds.includes(sound),sound)
 })
 
+test('drifting jellyfish keep open water between neighbouring bells', () => {
+  const boat = launch()
+  previewAt(boat,'jellies')
+  const swarm = createJellies({x:boat.x-6,z:boat.z-5},28,depth)
+  const { disc, position } = geometry(swarm).attributes
+  // Each bell has one contiguous run of vertices at the centre of its disc.
+  const centers = []
+  const atCenter = i => disc.getX(i)===0 && disc.getY(i)===0
+  for (let i=1; i<disc.count; i++) if (atCenter(i) && !atCenter(i-1)) centers.push(i)
+  assert.ok(centers.length>=13)
+  for (let frame=1; frame<=300; frame++) {
+    swarm.update(.05,boat,depth)
+    if (frame%100) continue
+    const nearest = centers.map(i => Math.min(...centers.filter(j=>j!==i).map(j=>
+      Math.hypot(position.getX(i)-position.getX(j),position.getZ(i)-position.getZ(j)))))
+    assert.ok(Math.min(...nearest)>2)
+    assert.ok(nearest.reduce((sum,d)=>sum+d,0)/centers.length>2.8)
+  }
+})
+
 test('jellyfish pulse underwater and drift away from the passage of the boat', () => {
   const center = {x:-6,z:-68}
   assert.equal(createJellies(center,28,()=>1.9),null)

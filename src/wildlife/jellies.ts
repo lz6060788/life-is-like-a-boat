@@ -7,6 +7,7 @@ import type { Encounter, WaterDepth } from './types.ts'
 const { sin, cos, hypot, PI } = Math
 const tau = PI*2, slices = 40, layers = 8, arms = 12, links = 8
 const hues = [0x72caff,0x8deee9,0xb19aff,0xff9ed4,0xffce9b]
+const bellGap = 1.45
 
 // Draw the trailing ribbons first. The bell blends over the arms, then the
 // water pass adds the real background and absorbs colour with depth.
@@ -65,13 +66,15 @@ export function createJellies(center: Point,seed: number,depth: WaterDepth): Enc
   const rand = randomFrom(seed)
   const duration = 21+5*rand(), count = 13+Math.floor(rand()*8)
   const current = rand()*tau, sea: Jelly[] = []
-  // Place the largest bells first, then fill the more sheltered gaps.
+  const ux = cos(current), uz = sin(current)
+  // Keep one large bell near the sighting, then spread out along the current.
   for (let i=0; i<count*17 && sea.length<count; i++) {
-    const a = rand()*tau, spread = (i<2 ? 2 : 5.4)*Math.sqrt(rand())
-    const x = center.x+spread*cos(a), z = center.z+spread*sin(a)
+    const a = rand()*tau, r = Math.sqrt(rand())*(i===0 ? .25 : 1)
+    const along = 9.2*r*cos(a), across = 7.1*r*sin(a)
+    const x = center.x+ux*along-uz*across, z = center.z+uz*along+ux*across
     const radius = sea.length<2 ? .98+rand()*.11 : .52+.44*rand()
     if (room(x,z,radius,depth)<2.04) continue
-    if (sea.some(p => hypot(x-p.x,z-p.z)<radius+p.radius+.53)) continue
+    if (sea.some(p => hypot(x-p.x,z-p.z)<radius+p.radius+bellGap)) continue
     const hue = new THREE.Color(hues[Math.floor(rand()*hues.length)])
     sea.push({ x,z,homeX:x,homeZ:z,radius,hue,
       yaw:rand()*tau,phase:rand()*tau,rate:2.1+rand()*1.4,level:.36+rand()*.61,
@@ -140,7 +143,7 @@ export function createJellies(center: Point,seed: number,depth: WaterDepth): Enc
         if (other===j) continue
         const x = j.x-other.x, z = j.z-other.z
         const d = hypot(x,z)
-        const repel = 1.9*smooth(.48,-.42,d-j.radius-other.radius)/Math.max(.01,d)
+        const repel = 1.9*smooth(bellGap,-.42,d-j.radius-other.radius)/Math.max(.01,d)
         dx += x*repel
         dz += z*repel
       }
