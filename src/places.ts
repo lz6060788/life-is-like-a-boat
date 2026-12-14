@@ -1,4 +1,5 @@
-import { islandAt, shelfDepth, shelfMargin, type Island, type Point } from './archipelago.ts'
+import { makeIsland, shelfDepth, shelfMargin, type Island, type Point } from './archipelago.ts'
+import { approaches, chainAt, zones, type Zone } from './regions.ts'
 import { hash, noise } from './noise.ts'
 import { stiltFootprints } from './stilts.ts'
 
@@ -17,7 +18,7 @@ export interface Place extends Island {
 
 // Local reefs have their own depth fields, independent of the regular island
 // generator. Decks and rock pillars obstruct hulls but never dam the passage.
-function pointOfInterest(landmark: Landmark, x: number, z: number, key: string): Place {
+function pointOfInterest(landmark: Landmark, x: number, z: number, key: string, zone: Zone = 'tropics'): Place {
   const seed = hash(Math.round(x), Math.round(z))
   const size = { lighthouse: 4, village: 8, arch: 10, dolphins: 18 }[landmark]
   const radius = landmark === 'dolphins' ? size : size + shelfMargin
@@ -40,37 +41,45 @@ function pointOfInterest(landmark: Landmark, x: number, z: number, key: string):
     const shoal = Math.max(0, d + 1.18 * noise(u*.31,v*.22) + .65 * noise(u*.13,v*.24))
     return -(village ? .94 : .27) - shelfDepth(shoal, u+x, v+z, 1)
   }
-  return { key, seed, x, z, radius, coast, height, landmark, sites: [], rocks: [] }
+  return { key, seed, x, z, zone, radius, coast, height, landmark, sites: [], rocks: [] }
+}
+
+const outposts: Record<Zone, Landmark> = {
+  tropics:'lighthouse', mangroves:'village', stacks:'arch', coral:'dolphins',
 }
 
 export function placesAt(i: number, j: number): Place[] {
-  const island = islandAt(i,j)
-  if (!island) return []
+  const chain = chainAt(i,j)
   if (i === 0 && j === 0) return [
-    island,
+    makeIsland(chain[0]),
     pointOfInterest('lighthouse', -42, -11, 'home/light'),
     pointOfInterest('arch', 1.7, 59, 'home/arch'),
     pointOfInterest('village', 70, -15, 'home/village'),
     pointOfInterest('dolphins', 40, 41, 'home/pod'),
   ]
-  // Further out, replace a fraction of landfalls with open-water encounters.
-  // Empty cells stay empty, leaving long open stretches between sights.
-  const roll = hash(i+271, j-41) / 4294967296
-  if (roll >= .36 || Math.abs(i) + Math.abs(j) <= 1) return [island]
-  const kind = roll < .13 ? 'dolphins' : roll < .22 ? 'arch' : roll < .30 ? 'lighthouse' : 'village'
-  return [pointOfInterest(kind, island.x, island.z, island.key)]
+  const outpost = chain.length >= 3 && hash(i+271,j-41) % 5 < 3
+  return chain.map((site,k) => outpost && k===chain.length-1
+    ? pointOfInterest(outposts[site.zone],site.x,site.z,site.key,site.zone)
+    : makeIsland(site))
 }
 
 export function regionAt(x: number, z: number, nearby: Place[]) {
-  let label = '远洋海域', closest = Infinity
+  let label = '深蓝外洋', closest = 115
   for (const place of nearby) {
     const d = Math.hypot(x-place.x, z-place.z)
-    if (place.landmark && d < closest && d < 23) {
-      label = names[place.landmark]
+    if (place.landmark && d < 23) return names[place.landmark]
+    if (d < closest) {
+      label = place.pier && d < 42 ? '月牙环礁' : zones[place.zone]
       closest = d
-    } else if (!place.landmark && d < place.radius - 14 && closest === Infinity) {
-      label = place.pier ? '月牙环礁' : '浅礁海域'
     }
   }
   return label
+}
+
+// Approach from the south in clear water, at the actual world location.
+export function regionalStart(name: string | null) {
+  if (!name || !Object.hasOwn(approaches,name)) return
+  const [i,j] = approaches[name as Zone]
+  const first = chainAt(i,j)[0]
+  return { x:first.x, z:first.z+30, yaw:0 }
 }

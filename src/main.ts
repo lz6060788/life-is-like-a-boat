@@ -10,7 +10,7 @@ import { controls } from './controls'
 import { SeaAudio } from './audio'
 import { fitSun } from './sun'
 import { Daylight } from './daylight'
-import { regionAt } from './places'
+import { regionAt, regionalStart } from './places'
 import { clamp, lerp, smooth } from './noise'
 
 const canvas = document.querySelector('canvas')!
@@ -43,11 +43,14 @@ worldScene.add(boat.root, wake.mesh)
 const world = createWorld(worldScene)
 let b = launch()
 const preview = previewAt(b,query.get('encounter'))
+const departure = !preview && regionalStart(query.get('region'))
+if (departure) Object.assign(b,departure)
 const audio = new SeaAudio()
 const wildlife = createWildlife(worldScene,world.habitat,preview,undefined,
   (cue,x,z) => audio.cue(cue,x-b.x,z-b.z))
-let zoom = routeZoom(preview)
-let focusX = preview ? b.x : 0, focusZ = preview ? b.z : 3.6, sailing = !!preview, refresh = true
+let zoom = departure ? 1.34 : routeZoom(preview)
+let sailing = !!(preview || departure), refresh = true
+let focusX = sailing ? b.x : 0, focusZ = sailing ? b.z : 3.6
 const ui = controls(canvas, audio, zoom, daylight, () => { refresh = true }, name => {
   b = launch()
   const route = previewAt(b,name ?? null)
@@ -112,7 +115,7 @@ function loop(now: number) {
   world.stream({ x: focusX, z: focusZ },reach,refresh)
   world.animate(time,daylight.phases.z)
   wildlife.update(dt,b,daylight)
-  ui.show(b, speed, regionAt(b.x, b.z, world.near))
+  ui.show(b, speed, regionAt(b.x, b.z, world.habitat))
   ocean.render(worldScene,time,boat.root,wildlife.swimmers,daylight.phases)
   if (refresh) {
     refresh = false

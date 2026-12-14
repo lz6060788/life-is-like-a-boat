@@ -1,4 +1,6 @@
-import { clamp, hash, lerp, noise, randomFrom, smooth } from './noise.ts'
+import { clamp, lerp, noise, randomFrom, smooth } from './noise.ts'
+import { chainAt, type Site, type Zone } from './regions.ts'
+export { cellSize } from './regions.ts'
 
 export interface Point { x: number; z: number }
 export interface Grove extends Point { angle: number; scale: number; palms: number }
@@ -6,6 +8,7 @@ export interface Rock extends Point { radius: number; top: number }
 export interface Island extends Point {
   key: string
   seed: number
+  zone: Zone
   radius: number
   sites: Grove[]
   rocks: Rock[]
@@ -17,7 +20,6 @@ export interface Island extends Point {
 // Describe the coast once in island coordinates. Land is negative, open water positive.
 // These same continuous fields drive the mesh, dressing, and boat collisions.
 const tau = Math.PI * 2
-export const cellSize = 121
 export const homePier = { x: 4.8, z: -14.35 }
 
 // Optical depth reaches the deep ocean colour at 10.3 m. Put the entire
@@ -34,27 +36,28 @@ export function shelfDepth(distance: number, x: number, z: number, outside: numb
 }
 
 export function islandAt(i: number, j: number): Island | null {
-  const home = i === 0 && j === 0
-  const key = i + '/' + j
-  const seed = home ? 357 : hash(i, j)
-  const rand = randomFrom(seed)
-  if (!home && rand() < .19 && Math.abs(i) + Math.abs(j) > 1) return null
+  const first = chainAt(i,j)[0]
+  return first ? makeIsland(first) : null
+}
 
-  const x = home ? 0 : i * cellSize + (rand() - .5) * 45
-  const z = home ? 0 : j * cellSize + (rand() - .5) * 45
+export function makeIsland({ x,z,key,seed,zone,angle,primary }: Site): Island {
+  const home = key === '0/0'
+  const rand = randomFrom(seed)
   const kind = home ? 0 : rand()
-  const ring = kind < .19
-  const ridge = kind > .76
-  const reef = kind > .93
-  const angle = home ? 0 : rand() * tau
+  const coral = zone === 'coral', stacks = zone === 'stacks', mangroves = zone === 'mangroves'
+  const ring = home || (!stacks && (primary ? (coral || mangroves || kind < .56) : kind < .12))
+  const reef = !primary && coral && kind > .53
+  const ridge = !ring && (reef || (stacks ? kind < .62 : kind > .78))
   const cos = Math.cos(angle), sin = Math.sin(angle)
-  const length = home ? 20.4 : ring ? 13 + rand() * 5 : ridge ? 9 + rand() * 10 : 4 + rand() * 10
-  const width = home ? 5.25 : ring ? 3.5 + rand() * 1.6 : ridge ? 2.6 + rand() * 3 : length * (.55 + rand() * .37)
+  const length = home ? 20.4 : ring ? 13 + rand() * 5 : primary ? 17 + rand()*4 :
+    ridge ? 10 + rand() * 9 : (stacks || mangroves ? 7 : 4) + rand() * 9
+  const width = home ? 5.25 : ring ? (coral ? 2.75 : 4) + rand() * 1.65 :
+    ridge ? (stacks ? 4.4 : 2.8) + rand()*2.7 : length * (.55 + rand() * .33)
   const stretch = home ? 1.235 : 1 + rand() * .21
   const radius = Math.ceil((ring ? (length + width) * stretch :
     ridge ? length * .8 + width * 1.75 : length) + shelfMargin)
   const gap = home ? 1.38 : 1.1 + rand() * .9
-  const halfGap = home ? .54 : .53 + rand() * .73
+  const halfGap = home ? .54 : (mangroves ? 1 : .53) + rand() * .73
   const phase = home ? 0 : rand() * 95
   const c1 = Math.cos(gap), s1 = Math.sin(gap)
   const capCos = Math.cos(halfGap)
@@ -101,7 +104,9 @@ export function islandAt(i: number, j: number): Island | null {
     const metric = 1 / Math.sqrt(1 - (1 - 1 / (eccentricity ** 2)) * u*u / (r*r + .001))
     const run = d * lerp(1, metric, smooth(0, 6, d))
     const outside = ring ? smooth(length * .82, length * 1.48, r) : 1
-    return -shelfDepth(run, px + phase, pz, outside)
+    // Broaden the turquoise banks without altering the waterline or mesh edges.
+    const bank = coral ? run * lerp(.67,1,smooth(9,18,run)) : run
+    return -shelfDepth(bank, px + phase, pz, outside)
   }
   const sites: Grove[] = []
   function grove(p: Point, tangent: number, scale: number, palms: number) {
@@ -117,11 +122,11 @@ export function islandAt(i: number, j: number): Island | null {
       const r = length + (rand() - .26) * 2.6 + (a === -1.06 ? 1.3 : 0)
       grove({ x: stretch * r * Math.cos(a), z: r * Math.sin(a) }, a + Math.PI / 2, scale, palms)
     }
-  } else if (ring) {
+  } else if (ring && !mangroves) {
     for (let a = gap + halfGap; a < gap + tau - halfGap; a += .4 + rand() * .38) {
       grove(localPoint(length * stretch * Math.cos(a), length * Math.sin(a)), a + Math.PI/2, .68 + rand() * .47, Math.floor(rand() * 4))
     }
-  } else if (!reef) {
+  } else if (!reef && !stacks && !mangroves) {
     for (let u = -.7; u <= .8; u += 7.3 / length) {
       grove(localPoint(u * length, ridge ? bend * length * (u*u - .4) : (rand() - .5) * width),
         rand() - .5, .7 + rand() * .45, 1 + Math.floor(rand() * 3))
@@ -147,5 +152,5 @@ export function islandAt(i: number, j: number): Island | null {
       { x: 14.25, z: 23.35, radius: 1.05, top: .94 })
   }
 
-  return { key, x, z, seed, radius, sites, rocks, pier: home ? homePier : undefined, coast, height }
+  return { key, x, z, seed, zone, radius, sites, rocks, pier: home ? homePier : undefined, coast, height }
 }

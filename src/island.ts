@@ -9,6 +9,8 @@ import { placesAt, type Place } from './places'
 import { createLighthouse } from './lighthouse'
 import { createSeaArch } from './sea-arch'
 import { createStilts } from './stilts'
+import { createMangroves } from './mangroves'
+import { createStacks } from './stacks'
 
 const soil = new THREE.Color('#fbe8c4')
 const damp = new THREE.Color('#d3bd99')
@@ -16,6 +18,8 @@ const coarse = new THREE.Color('#e7cc99')
 const grass = new THREE.Color('#88ab52')
 const moss = new THREE.Color('#506f38')
 const sand = new THREE.Color('#f3e5c0')
+const silt = new THREE.Color('#aa976d')
+const limestone = new THREE.Color('#beb7a0')
 
 // Compress the submerged portion of the geometry as seen through the water.
 // This keeps steep underwater slopes from occluding the colour gradient.
@@ -46,6 +50,10 @@ function* terrain(isle: Place) {
     } else {
       const dune = .5 + .5 * noise(.24 * x + .26 * n, .24 * z)
       color.copy(soil).lerp(coarse, dune * .39).lerp(damp, 1 - smooth(.03, .24 + .076 * n, y))
+      if (isle.zone === 'mangroves') {
+        color.lerp(silt,.4 + .43*dune).lerp(moss,smooth(.06,.73,y)*(.69+.35*n))
+      }
+      if (isle.zone === 'stacks') color.lerp(limestone,smooth(.04,.55,y)*(.6+.45*dune))
       let mask = 99
       for (const p of patches) {
         const dx = x - p.x, dz = z - p.z
@@ -122,7 +130,12 @@ function* build(isle: Place, root: THREE.Group) {
   if (isle.landmark === 'lighthouse') root.add(createLighthouse())
   else if (isle.landmark === 'arch') root.add(createSeaArch())
   else if (isle.landmark === 'village') root.add(createStilts())
-  else root.add(scatter(isle))
+  else {
+    root.add(scatter(isle))
+    yield
+    if (isle.zone === 'stacks') root.add(createStacks(isle))
+    if (isle.zone === 'mangroves') root.add(createMangroves(isle))
+  }
   if (isle.pier) {
     const p = isle.pier
     const beach = createBeach((x, z) => isle.height(p.x + x, p.z + z))
@@ -135,7 +148,7 @@ function* build(isle: Place, root: THREE.Group) {
     yield
   }
   isle.coral = []
-  const reef = createReef(isle.seed, isle.radius, isle.height, isle.coral)
+  const reef = createReef(isle.seed, isle.radius, isle.height, isle.coral, isle.zone === 'coral')
   reef.traverse(part => {
     if (!(part instanceof THREE.Mesh)) return
     const points = part.geometry.getAttribute('position')
@@ -168,7 +181,9 @@ export function createWorld(scene: THREE.Scene) {
     const inRange = new Set<string>()
     near.length = 0
     habitat.length = 0
-    const radius = Math.ceil((range + 100) / cellSize)
+    // A chain may reach the edge of its cell. Include the widest shelf and
+    // the wildlife approach even at maximum zoom-in.
+    const radius = Math.ceil((Math.max(range+40,140) + 60) / cellSize)
     for (let j = cz - radius; j <= cz + radius; j++) for (let i = cx - radius; i <= cx + radius; i++) {
       const key = i + '/' + j
       inRange.add(key)

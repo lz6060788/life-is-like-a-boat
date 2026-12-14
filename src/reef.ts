@@ -12,12 +12,12 @@ const ochre = new THREE.Color(0xe86e35)
 /** One indexed mesh per island. Only the submerged shelf is colonised. */
 export function createReef(
   seed: number, radius: number, height: (x: number, z: number) => number,
-  patches: Point[],
+  patches: Point[], coralBank = false,
 ): THREE.Group {
   const group = new THREE.Group()
   const random = randomFrom(seed ^ 0x4b28bd15)
   const pick = (colors: THREE.Color[]) => colors[Math.floor(random() * colors.length)]
-  const count = Math.min(28, Math.round(radius * (0.37 + 0.005 * radius)))
+  const count = Math.min(28, Math.round(radius * (0.37 + 0.005 * radius))) + (coralBank ? 12 : 0)
   // The largest patch has 75 tufts × 5 blades × 5 vertices, two rocks with
   // corals and a starfish. Avoid growing large JS arrays while sailing.
   const positions = new Float32Array(count * 2000 * 3)
