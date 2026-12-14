@@ -6,11 +6,12 @@ import type { Encounter, WaterDepth } from './types.ts'
 
 const { cos,sin,hypot,PI } = Math
 const tau = PI*2
+const minFlock = 4
 
 // A sunflower search follows narrow and uneven shelves without assuming that
 // the nearest shore is straight. Both feet need clearance from the rocks.
 function waders(center:Point, rand:()=>number, depth:WaterDepth) {
-  const count = 5+Math.floor(4*rand()), offset = rand()*tau
+  const count = minFlock+Math.floor(4*rand()), offset = rand()*tau
   const sites: (Point & { bed:number })[] = []
   for(let i=0; i<226 && sites.length<count; i++) {
     const a = i*2.399963+offset, r = 7.1*Math.sqrt(i/225)
@@ -86,7 +87,7 @@ const travel = (s:number) => 3.05*clamp(s,0,1.53)**2 + 9.333*Math.max(0,s-1.53)
 
 export function createFlamingos(center:Point, seed:number, depth:WaterDepth): Encounter | null {
   const flock = waders(center,randomFrom(seed),depth)
-  if(flock.length<5) return null
+  if(flock.length<minFlock) return null
   const body = new THREE.Group(), effects = new THREE.Group(), rings = waterRings(effects)
   const indices: number[] = []
   const capacity = (60+56+64+2*(8+24+28))*flock.length

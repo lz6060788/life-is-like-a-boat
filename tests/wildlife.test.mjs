@@ -311,6 +311,16 @@ test('a whale shark requires a deep lane and its dorsal fin stays submerged', ()
   assert.fail('shark should have left the area')
 })
 
+test('shallow shelves host small flocks of four to seven flamingos', () => {
+  const sizes = new Set()
+  const verticesPerBird = 300
+  for (let seed=1; seed<=24; seed++) {
+    const birds = createFlamingos({x:0,z:0},seed,()=>.6)
+    sizes.add(geometry(birds).attributes.position.count/verticesPerBird)
+  }
+  assert.deepEqual(sizes,new Set([4,5,6,7]))
+})
+
 test('wading flamingos need a shallow shelf and take off sooner when approached', () => {
   const center = {x:-3,z:-13.5}
   assert.equal(createFlamingos(center,17,deep),null)
