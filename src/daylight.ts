@@ -12,7 +12,7 @@ function palette(x:number,y:number,z:number,key:number,sky:number,ground:number,
 
 const day = palette(45,63,-33,0xfff4de,0xd6e4fa,0xacafc8,2.67,1.55)
 const dawn = palette(73,39,-48,0xffcb9b,0xdcc7f7,0x977fa1,2.6,1.29)
-const sunset = palette(-69,35,-47,0xffa25e,0xffc6b6,0x917194,3.48,1.06)
+const sunset = palette(-69,35,-47,0xffb460,0xc7d7f4,0x8d8ba0,3.24,1.18)
 const moon = palette(26,52,-52,0xabcfff,0x7396da,0x544880,.84,.75)
 
 // The sky, the separate wildlife pass, the shadow camera and sea reflections
@@ -38,9 +38,11 @@ export class Daylight {
     if (this.automatic) this.hour = (this.hour + dt*24/daySeconds)%24
     const h = this.hour
     const a = smooth(4.9,6.3,h)*smooth(9.7,6.3,h)
-    const b = smooth(14.3,17.7,h)*smooth(19.4,17.7,h)
-    const n = 1-smooth(4.95,6.8,h)+smooth(17.2,19.35,h)
-    this.phases.set(a,b,n)
+    // After the golden hour, fade sunset directly into moonlight. Fading
+    // both independently would bring the midday palette back at twilight.
+    const b = smooth(14.3,times.sunset,h)
+    const n = 1-smooth(4.95,6.8,h)+smooth(times.sunset,19.35,h)
+    this.phases.set(a,b*(1-n),n)
     const warm = a+b, horizon = a>b ? dawn : sunset
     const l = this.light
     l.axis.copy(day.axis).lerp(horizon.axis,warm).lerp(moon.axis,n).normalize()

@@ -39,6 +39,26 @@ test('the sun crosses the island without abrupt changes of light direction', () 
   }
 })
 
+test('sunset keeps cool skylight and fades directly into moonlight without a return to midday', () => {
+  const sky = new Daylight('sunset')
+  const moon = new Daylight('night')
+  assert.deepEqual(sky.phases.toArray(),[0,1,0])
+  const { key, sky:ambient } = sky.light
+  assert.ok(key.r>key.g && key.g>key.b)
+  assert.ok(ambient.b>ambient.g && ambient.g>ambient.r)
+  const lastSun = key.clone()
+  let previous = 0
+  for (let i=1;i<=120;i++) {
+    sky.hold(times.sunset+i/60)
+    const { y:dusk, z:night } = sky.phases
+    assert.ok(night>=previous && Math.abs(night+dusk-1)<1e-6)
+    const expected = lastSun.clone().lerp(moon.light.key,night)
+    assert.ok(Math.abs(key.r-expected.r)+Math.abs(key.g-expected.g)+Math.abs(key.b-expected.b)<1e-6)
+    previous = night
+  }
+  assert.equal(previous,1)
+})
+
 test('glass and harbour lights follow the night factor and can return to daylight', () => {
   for (const create of [createLighthouse,createStilts]) {
     const group = create()

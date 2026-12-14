@@ -7,10 +7,10 @@ header,nav,aside,footer,#touch-tip{position:absolute;display:flex;align-items:ce
 header,nav{top:max(var(--pad),env(safe-area-inset-top))}
 header,aside{left:var(--pad)}
 footer,nav{right:var(--pad)}
-header{gap:14px}
+header{gap:14px;filter:drop-shadow(0 1px 1px #092238ef) drop-shadow(0 1px 5px #08273daa)}
 .mark{width:45px}
 h1,h2{font-family:"Songti SC",STSong,SimSun,serif;letter-spacing:.16em;font-size:21px;font-weight:600;line-height:1.25;margin:0}
-#coords{font:11px/1.2 Georgia,serif;font-variant-numeric:tabular-nums;letter-spacing:.115em;opacity:.86;margin-top:7px}
+#coords{font:11px/1.2 Georgia,serif;font-variant-numeric:tabular-nums;letter-spacing:.115em;opacity:.96;margin-top:7px;text-shadow:0 0 2px #062131}
 nav{gap:11px;pointer-events:auto}
 nav button{background-color:#0c476955}
 button{display:grid;place-items:center;cursor:pointer;color:inherit;font:inherit;background:#15577638;border:1px solid #edfcff66;border-radius:100%;width:39px;height:39px;padding:0;transition:background .25s;backdrop-filter:blur(8px)}
@@ -28,7 +28,7 @@ button svg,footer svg{fill:none;stroke:currentColor;stroke-width:1.75;width:20px
 .hours button:hover,.hours button[aria-pressed=true]{border-color:#ffde9b;color:#ffde9b;background:#fec47713}
 .hours svg{width:100%;stroke:none;stroke-width:1.4;background:linear-gradient(#9f99cf,#ffa989 60%)}
 [data-time=day] svg{background:linear-gradient(#468ec7,#91e6ef 60%)}
-[data-time=sunset] svg{background:linear-gradient(#984d85,#ff875a 60%)}
+[data-time=sunset] svg{background:linear-gradient(#956452,#ffad59 60%)}
 [data-time=night] svg{background:linear-gradient(#101d48,#36539b 60%)}
 .slider,.cycle{display:flex;gap:12px;align-items:center;font-size:13px}
 .slider input{flex:1;min-width:0;margin:0;accent-color:#ffda9b;cursor:ew-resize}

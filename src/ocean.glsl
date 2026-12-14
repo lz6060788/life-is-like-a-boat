@@ -103,9 +103,12 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   vec3 offshore = mix(vec3(.056,.253,.426), vec3(.087,.403,.536), .20 + shelf * .73);
   vec3 sea = mix(coast, offshore, drop);
   vec3 sunrise = mix(vec3(.42,.76,.78),vec3(.22,.365,.55),drop);
-  vec3 sunset = mix(vec3(.30,.54,.58),vec3(.215,.20,.37),drop);
+  // Water in the shade stays blue. Only facets facing west reflect the
+  // warm sky, so the colour across the shelf remains continuous.
+  vec3 sunset = mix(mix(vec3(.39,.64,.64),vec3(.15,.46,.51),bay),
+                    vec3(.085,.235,.346),drop);
   vec3 moonlit = mix(vec3(.054,.343,.45),vec3(.021,.080,.188),drop);
-  sea = mix(mix(mix(sea,sunrise,dawn),sunset,dusk),moonlit,night);
+  sea = mix(sea,sunrise,dawn)*(1.-dusk-night) + sunset*dusk + moonlit*night;
   sea += vec3(.024,.074,.073) * (lake - .47) + vec3(.016,.022,.027) * (shelf - .5);
   // Light filaments on the sandy floor, drifting independently of the surface.
   vec2 seabed = p + ray.xz * min(d, 6.) * .58;
@@ -126,7 +129,8 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   float surface = 1.;
   if (hasAnimals) result = swimmers(result,ray,d,surface);
   moving *= surface;
-  float fresnel = pow(1. + normalize(ray).y, 3.);
+  vec3 view = normalize(ray);
+  float fresnel = pow(1. + view.y, 3.);
   result += moving * (vec3(.48,.76,.97) * fresnel * .39 +
     (normal.y * .029 + normal.x * .015 + longwave.y * .025) * mix(.6,1.,drop)) * (1.-.48*night);
   // Small wind streaks only appear when two deep-water swells meet.
@@ -137,25 +141,43 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
 
   // Broken sun path, strongest on the windward faces of short waves.
   vec3 n = normalize(vec3(normal.x * .25, 1., normal.y * .25));
-  // Project the low sky onto the swell. Grazing light spreads vertically
-  // while small moving facets break up the coloured path on the water.
-  vec3 reflection = mix(vec3(.46,.76,-.49),vec3(.29,.59,-.77),dawn);
-  reflection = mix(reflection,vec3(-.285,.58,-.77),dusk);
-  reflection = mix(reflection,vec3(.245,.67,-.72),night);
-  vec3 halfVector = normalize(normalize(reflection) - normalize(ray));
+  // Track a single reflection across the afternoon. At twilight the sun
+  // stays in the west while the moon brightens on the opposite side.
+  bool twilight = dusk>0. && night>0.;
+  float moon = twilight ? 1. : night;
+  float span = min(1.,pixels.x/pixels.y*.64);
+  vec3 sun = mix(vec3(.46,.76,-.49),vec3(.29,.59,-.77),dawn);
+  sun = mix(sun,vec3(-.22*span,.61,-.765),twilight ? 1. : dusk);
+  vec3 reflection = mix(sun,vec3(.245,.67,-.72),moon);
+  vec3 halfVector = normalize(normalize(reflection) - view);
   float highlight = max(0., dot(n, halfVector));
   float glint = pow(highlight, 967.) + .45 * pow(highlight, 1750.);
-  float path = reflection.x-normalize(ray).x;
+  float path = reflection.x-view.x;
   float haze = exp(-5.8*path*path)*(.39+.61*vUv.y);
   float band = exp(-28.*path*path + .25*curl.x);
-  vec3 sky = mix(vec3(.47,.225,.19),vec3(.64,.214,.068),dusk);
   float skyWash = moving * (.34+.66*drop) * (.72+.42*lake+.15*normal.y);
-  result += skyWash * mix(warm*sky*haze,vec3(.064,.136,.25)*band,night);
-  vec3 light = mix(vec3(1.,.979,.90),vec3(1.,.705,.43),warm);
-  light = mix(light,vec3(.62,.86,1.),night);
-  float shine = mix(.67,1.1,warm)*(1.-.39*night);
-  result += light * moving * ((.046+.22*warm+.075*night)*pow(highlight, 35.)
+  vec3 light = mix(vec3(1.,.979,.90),vec3(1.,.705,.43),dawn);
+  light = mix(light,vec3(.62,.86,1.),moon);
+  float shine = mix(.67,1.1,dawn)*(1.-.39*moon);
+  vec3 reflected = skyWash * mix(dawn*vec3(.47,.225,.19)*haze,vec3(.064,.136,.25)*band,moon);
+  reflected += light * moving * ((.046+.22*dawn+.075*moon)*pow(highlight, 35.)
     + glint*shine) * (.09 + 1.15*lake);
+  result += reflected*(1.-dusk);
+
+  if (dusk>0.) {
+    // Scale the sky reflection with the visible width on narrow screens.
+    vec3 direction = normalize(sun);
+    float across = (direction.x-view.x)/span + .062*normal.x + .018*curl.x;
+    float distanceFade = .16+.84*vUv.y*vUv.y;
+    float streak = exp(-67.*across*across);
+    float veil = exp(-13.*across*across);
+    float sunsetSky = (.48*streak+.32*veil)*distanceFade*(.69+.5*lake+.17*normal.y);
+    result = mix(result,vec3(1.,.635,.31),saturate01(dusk*moving*sunsetSky));
+    float face = clamp(dot(n,normalize(direction-view)),0.,1.);
+    float glitter = pow(face,720.) + .55*pow(face,1550.);
+    vec3 gold = vec3(1.,.63,.245)*.37*pow(face,72.) + vec3(1.,.80,.49)*glitter;
+    result += gold*dusk*moving*(.25+.75*veil)*(.19+lake);
+  }
 
   // Two independent surf fronts with uneven, dissolving edges.
   float grains = seaNoise(p * .18 - flow * 1.22);
