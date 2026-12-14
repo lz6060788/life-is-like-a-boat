@@ -20,7 +20,7 @@
     <button aria-label="附近海图" title="附近海图 (M)" id="map" aria-haspopup="dialog">
       <svg viewBox="0 0 24 24"><path d="m2.5 5.5 6-2 7 2 6-2v15l-6 2-7-2-6 2zM8.5 3.5v15m7-13v15"/></svg>
     </button>
-    <button aria-label="开启海浪声" title="开启海浪声" id="sound" aria-pressed="false">
+    <button aria-label="开启海浪与动物声" title="开启海浪与动物声" id="sound" aria-pressed="false">
       <svg viewBox="0 0 24 24"><path d="M11 4 5.8 9H2.5v6h3.3l5.2 5z"/><path id="silent" d="m16 10 5 5m0-5-5 5"/><path id="playing" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>
     </button>
     <button aria-label="航行指南" title="航行指南" id="help" aria-haspopup="dialog">
@@ -73,6 +73,7 @@
     <form method="dialog">
       <button class="dismiss" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button>
       <h2 id="guide-title">航行指南</h2>
+      <section id="guide-controls">
       <p>穿过环礁南面的水道，驶向外海。松开按键后，小船会顺着惯性滑行。</p>
       <dl>
         <div><dt>前进 · 后退</dt><dd>W / S 或 ↑ / ↓</dd></div>
@@ -83,7 +84,46 @@
         <div><dt>附近海图</dt><dd>M 或地图按钮</dd></div>
         <div><dt>返回月牙环礁</dt><dd>R</dd></div>
       </dl>
+      <button type="button" class="guide-link" id="watch">
+        <svg viewBox="0 0 24 24"><path d="M2 7q7 0 10 7Q14 7 22 5M12 14v2"/><path d="M3 20q2-2 5 0t5 0 5 0"/></svg>
+        <span>动物观赏航线</span>
+        <svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
       <button value="home" class="home">回到出航点</button>
+      </section>
+      <section id="routes" hidden>
+        <p>选择一种动物，从它出没的海域重新起航。你可以停船观察，也可以掌舵靠近。</p>
+        <div class="route-list">
+          <button value="turtles">
+            <svg viewBox="0 0 80 48"><g transform="rotate(-22 40 24)"><path d="M38 17Q47-2 59 2L48 20 49 30 56 46Q42 43 38 31L22 34 14 38 18 28 17 19 13 10 24 14Z" fill="#94ccad"/><ellipse cx="57" cy="24" rx="9" ry="6" fill="#bce1ac"/><ellipse cx="35" cy="24" rx="19" ry="13" stroke="#f5d690" fill="#609887"/><path d="m22 23 6-7 11-2 8 5v10l-9 5-11-3ZM28 16l4 7-5 8m5-8 10 1 5-5m-5 5 5 5" stroke="#f5d690" fill="none"/><circle cx="61" cy="22" r="1.4" fill="#153f4d"/></g></svg>
+            海龟巡游
+          </button>
+          <button value="mantas">
+            <svg viewBox="0 0 80 48"><path d="M41 26Q39 38 25 46Q35 43 42 32Z" fill="#8dc7d2"/><path d="M3 10Q25 18 33 8L35 2 39 7 44 7 49 3 48 10Q54 17 77 17Q57 24 50 33L40 29 29 31Q25 21 3 10Z" fill="#80bed1"/><path d="m22 16 10-4 5 8-7-3-1 4Zm22-4 12 6-9 5 1-5-7 2Z" fill="#edf7dd"/></svg>
+            蝠鲼迁游
+          </button>
+          <button value="terns">
+            <svg viewBox="0 0 80 48"><path d="M5 9 22 9 43 23 50 10 68 3 56 16 50 28 60 33 53 36 37 32 21 37 29 30 17 29 36 25 20 15Z" fill="#eff4de"/><path d="m5 9 17 0-2 6ZM68 3 56 16 53 9Z" fill="#73b1c6"/><path d="m60 33 11 7-13-4Z" fill="#ffad64"/><path d="M28 45Q44 41 60 45" stroke="#95d9e5" fill="none"/></svg>
+            燕鸥觅食
+          </button>
+          <button value="dolphins">
+            <svg viewBox="0 0 80 48"><path d="M9 40Q16 21 31 16L29 8Q36 7 43 14 59 12 64 23L73 28 60 28 50 26 39 35 40 26Q23 27 15 42Z" fill="#94cddd"/><path d="M14 40Q28 18 53 23L61 28 49 26 41 27Q20 29 16 42Z" fill="#e1f4e9"/><circle cx="58" cy="21" r="1.5" fill="#143a51"/><path d="M5 44Q17 40 27 44M9 33 3 28M14 29l-2-5" stroke="#97dbe2" fill="none"/></svg>
+            海豚伴航
+          </button>
+          <button value="flying">
+            <svg viewBox="0 0 80 48"><path d="M49 21 24 2 30 15 43 26 36 44 49 37 55 23Z" fill="#acdfe1"/><path d="M10 23 23 28Q57 7 70 17 63 28 25 32L16 43 16 32Z" fill="#6bb4d7"/><path d="M22 31Q58 22 70 17 64 28 26 32Z" fill="#e7f7ef"/><path d="m49 22-23-6 10 9Z" fill="#caecf4"/><circle cx="62" cy="18" r="1.4" fill="#153f4d"/></svg>
+            飞鱼滑翔
+          </button>
+          <button value="whale">
+            <svg viewBox="0 0 80 48"><path d="M6 22Q17 22 19 28 24 20 33 20L23 32Q40 34 46 18 64 6 74 21 73 36 50 39 25 44 18 34Z" fill="#78b1cc"/><path d="M23 37Q57 42 74 21 73 36 52 40 34 43 23 37Z" fill="#e7f4e6"/><path d="M54 31Q48 45 34 46L44 33Z" fill="#acd6df"/><circle cx="64" cy="23" r="1.6" fill="#153f4d"/><path d="M54 12Q51 4 44 6M56 11Q57 3 64 3" stroke="#c7f0e8" fill="none"/></svg>
+            巨鲸换气
+          </button>
+        </div>
+        <button type="button" class="guide-link" id="guide-back">
+          <svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>
+          返回航行指南
+        </button>
+      </section>
     </form>
   </dialog>
   <div id="loading" role="status">正在升帆…</div>

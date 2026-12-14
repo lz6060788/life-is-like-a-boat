@@ -45,6 +45,56 @@ function waterLoop(ctx: AudioContext, hull: boolean) {
   return source
 }
 
+export type SeaCue = 'tern' | 'dive' | 'splash' | 'breath' | 'fluke'
+
+const cues = {
+  tern:   { length: .29, gap: 2.6, gain: .056 },
+  dive:   { length: .55, gap: .27, gain: .59 },
+  splash: { length: .92, gap: .42, gain: .81 },
+  breath: { length: 2.1, gap: 3.2, gain: 1.05 },
+  fluke:  { length: 1.6, gap: 2.1, gain: 1.12 },
+}
+
+// Short mono samples, generated on first use. Pan after synthesis so one
+// cached sample can serve both sides of the boat at different distances.
+function cueBuffer(ctx: AudioContext, kind: SeaCue) {
+  const rate = 24000, tau = Math.PI * 2
+  const buffer = ctx.createBuffer(1, Math.round(rate * cues[kind].length), rate)
+  const data = buffer.getChannelData(0)
+  let bass = 0, body = 0, spray = 0, phase = 0
+  for (let i = 0; i < data.length; i++) {
+    const t = i / rate, u = i / data.length
+    const noise = Math.random() * 2 - 1
+    bass += .012 * (noise - bass)
+    body += .077 * (noise - body)
+    spray += .45 * (noise - spray)
+    const low = body - bass, high = spray - body
+    if (kind === 'tern') {
+      // A quick upward catch, then a rough, falling whistle.
+      const pitch = 1280 + 760 * (1 - Math.exp(-23*u)) - 980*u + 42*Math.sin(31*u)
+      phase += tau * pitch / rate
+      const call = Math.sin(phase + .27*Math.sin(49*u)) + .32*Math.sin(2*phase)
+      data[i] = (call + .54*high) * (.8 + .2*Math.sin(57*u)) * Math.sin(Math.PI*u)**.65
+    } else if (kind === 'breath') {
+      // The low puff gives way to a longer plume of fine spray.
+      const puff = (1 - Math.exp(-38*t)) * Math.exp(-4*t)
+      const mist = (1 - Math.exp(-6*t)) * (1-u)**2
+      data[i] = 1.65*low*puff + (.63*high + .14*(noise-spray))*mist*(1 + .13*Math.sin(23*t))
+    } else {
+      // Scale the impact and the slower wash independently. A diving bird
+      // makes a high plip, a fluke displaces a much heavier sheet of water.
+      const pitch = kind === 'dive' ? 265 : kind === 'splash' ? 118 : 65
+      phase += tau * pitch * (1 + 1.7*Math.exp(-33*u)) / rate
+      const impact = (1 - Math.exp(-190*u)) * Math.exp(-15*u)
+      const wash = (1 - Math.exp(-22*u)) * (1-u)**3
+      const slap = low*1.85 + .19*Math.sin(phase)
+      data[i] = slap*impact + (.7*low + .64*high)*wash*(1 + .21*Math.sin(51*u))
+    }
+    data[i] *= Math.min(1, (1-u)*30)
+  }
+  return buffer
+}
+
 export class SeaAudio {
   private ctx?: AudioContext
   private master!: GainNode
@@ -52,6 +102,21 @@ export class SeaAudio {
   private hull!: AudioBufferSourceNode
   private enabled = false
   private speed = -1
+  private samples = new Map<SeaCue, AudioBuffer>()
+  private nextCue = new Map<SeaCue, number>()
+  private playing = new Set<AudioBufferSourceNode>()
+
+  clearCues() {
+    // Don't resume half a splash, or play a delayed cry after returning.
+    for (const source of this.playing) source.stop()
+    this.playing.clear()
+    this.nextCue.clear()
+  }
+
+  private suspend(ctx: AudioContext) {
+    this.clearCues()
+    void ctx.suspend()
+  }
 
   private init() {
     const ctx = new AudioContext()
@@ -65,7 +130,7 @@ export class SeaAudio {
     this.hull = waterLoop(ctx, true)
     this.hull.connect(this.wake)
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) void ctx.suspend()
+      if (document.hidden) this.suspend(ctx)
       else if (this.enabled) void ctx.resume()
     })
     return ctx
@@ -77,9 +142,40 @@ export class SeaAudio {
     this.master.gain.setTargetAtTime(this.enabled ? .46 : 0, ctx.currentTime, .045)
     if (this.enabled && !document.hidden) await ctx.resume()
     else window.setTimeout(() => {
-      if (!this.enabled) void ctx.suspend()
+      if (!this.enabled) this.suspend(ctx)
     }, 320)
     return this.enabled
+  }
+
+  cue(kind: SeaCue, dx: number, dz: number) {
+    const ctx = this.ctx
+    if (!this.enabled || !ctx || document.hidden || ctx.state !== 'running') return
+    const distance = Math.hypot(dx, dz)
+    if (distance > 75 || ctx.currentTime < (this.nextCue.get(kind) ?? 0)) return
+    const { gap, gain } = cues[kind]
+    this.nextCue.set(kind, ctx.currentTime + gap)
+    const sample = this.samples.get(kind) ?? cueBuffer(ctx, kind)
+    this.samples.set(kind, sample)
+
+    const play = (delay: number, level: number) => {
+      const source = ctx.createBufferSource()
+      const pan = ctx.createStereoPanner(), volume = ctx.createGain()
+      source.buffer = sample
+      source.playbackRate.value = .92 + Math.random() * .16
+      pan.pan.value = .82 * dx / Math.hypot(8, distance)
+      volume.gain.value = gain * level / (1 + (distance/27)**2)
+      source.connect(pan).connect(volume).connect(this.master)
+      this.playing.add(source)
+      source.onended = () => {
+        this.playing.delete(source)
+        source.disconnect()
+        pan.disconnect()
+        volume.disconnect()
+      }
+      source.start(ctx.currentTime + delay)
+    }
+    play(0, 1)
+    if (kind === 'tern' && Math.random() < .45) play(.32 + .16*Math.random(), .73)
   }
 
   update(speed: number) {

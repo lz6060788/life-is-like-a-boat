@@ -4,6 +4,7 @@ import { createWorld } from './island'
 import { createBoat } from './boat'
 import { createOcean } from './ocean'
 import { createWake } from './wake'
+import { createWildlife, previewAt } from './wildlife'
 import { launch, sail } from './sailing'
 import { controls } from './controls'
 import { SeaAudio } from './audio'
@@ -37,15 +38,25 @@ const wake = createWake(ocean.map)
 worldScene.add(boat.root, wake.mesh)
 const world = createWorld(worldScene)
 let b = launch()
+const preview = previewAt(b,new URLSearchParams(location.search).get('encounter'))
 const audio = new SeaAudio()
-let zoom = 1, focusX = 0, focusZ = 3.6, sailing = false, refresh = true
-const ui = controls(canvas, audio, zoom, () => {
+const wildlife = createWildlife(worldScene,world.habitat,preview,undefined,
+  (cue,x,z) => audio.cue(cue,x-b.x,z-b.z))
+function routeZoom(route: typeof preview) {
+  return route === 'turtles' ? .53 : route === 'mantas' || route === 'terns' ? .73 : 1
+}
+let zoom = routeZoom(preview)
+let focusX = preview ? b.x : 0, focusZ = preview ? b.z : 3.6, sailing = !!preview, refresh = true
+const ui = controls(canvas, audio, zoom, name => {
   b = launch()
-  sailing = false
-  focusX = 0
-  focusZ = 3.6
-  zoom = 1
+  const route = previewAt(b,name ?? null)
+  sailing = !!route
+  focusX = route ? b.x : 0
+  focusZ = route ? b.z : 3.6
+  zoom = routeZoom(route)
   wake.reset()
+  audio.clearCues()
+  wildlife.reset(route)
   refresh = true
   return zoom
 })
@@ -97,8 +108,9 @@ function loop(now: number) {
   const reach = fitSun(sun, camera)
   world.stream({ x: focusX, z: focusZ },reach,refresh)
   world.animate(time)
+  wildlife.update(dt,b)
   ui.show(b, speed, regionAt(b.x, b.z, world.near))
-  ocean.render(worldScene,time,boat.root)
+  ocean.render(worldScene,time,boat.root,wildlife.swimmers)
   if (refresh) {
     refresh = false
     loading.style.opacity = '0'

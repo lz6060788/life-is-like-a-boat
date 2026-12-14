@@ -2,6 +2,9 @@
 // water plane and use the submerged distance for absorption, refraction and foam.
 uniform sampler2D sceneColor;
 uniform sampler2D sceneDepth;
+uniform sampler2D animalColor;
+uniform sampler2D animalDepth;
+uniform bool hasAnimals;
 uniform sampler2D surfaceTex;
 uniform float clock;
 uniform mat4 rayMatrix;
@@ -30,6 +33,24 @@ float seaNoise(vec2 uv) { return texture2D(surfaceTex, uv).b; }
 float froth(vec2 uv) { return texture2D(surfaceTex, uv).a; }
 const mat2 skew = mat2(.86,.51,-.51,.86);
 const mat2 twist = mat2(.67,-.74,.74,.67);
+
+// Swimmers have real metric depths. Keep the silhouette under the surface,
+// losing warm colours first, then detail, then contrast as the animal dives.
+vec3 swimmers(vec3 background, vec3 ray, float limit, inout float surface) {
+  float z = texture2D(animalDepth, vUv).x;
+  if (z >= 1.) return background;
+  float d = -eye.y - distanceFromCamera(z) * ray.y;
+  if (d > limit) return background;
+  vec4 texel = texture2D(animalColor, vUv);
+  // An exposed back hides the waves and wash behind it.
+  surface *= 1. - texel.a * (1. - smoothstep(-.10,.06,d));
+  vec3 skin = linearToOutputTexel(texel / max(texel.a,.001)).rgb;
+  float wet = smoothstep(-.06,.34,d);
+  vec3 tint = skin * vec3(.61,.94,1.03) + vec3(.005,.04,.07);
+  tint = mix(tint, background * vec3(.28,.46,.58), smoothstep(.95,4.8,d));
+  float a = (1. - .20*wet) * (1. - smoothstep(3.1,9.,d));
+  return mix(background, mix(skin,tint,wet), a * texel.a);
+}
 
 vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   float t = clock;
@@ -71,6 +92,9 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   result += (1. - openWater) * smoothstep(1.8,3.5,d) * shade * vec3(.01,.043,.056);
   result += .022 * vec3(.76,1.,1.) * caustic * bay * (1. - openWater);
   float moving = smoothstep(0.,.7,d);
+  float surface = 1.;
+  if (hasAnimals) result = swimmers(result,ray,d,surface);
+  moving *= surface;
   float fresnel = pow(1. + normalize(ray).y, 3.);
   result += moving * (vec3(.48,.76,.97) * fresnel * .39 +
     (normal.y * .029 + normal.x * .015 + longwave.y * .025) * mix(.6,1.,drop));
@@ -78,7 +102,7 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   float wind = seaNoise(p * vec2(.014,.045) + flow * .69);
   float spindrift = smoothstep(.61,.84,wind) * smoothstep(.46,.79,curl.y) *
     smoothstep(.15,.84,longwave.y + .23*wave.y);
-  result += openWater * spindrift * (.15 + .38 * max(0., fine.y));
+  result += surface * openWater * spindrift * (.15 + .38 * max(0., fine.y));
 
   // Broken sun path, strongest on the windward faces of short waves.
   vec3 n = normalize(vec3(normal.x * .25, 1., normal.y * .25));
@@ -110,7 +134,7 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   result *= 1. - .43 * (1. - smoothstep(.58,1.26,ellipse));
   result += (1. - smoothstep(.0,.10,lap)) * grains * cap * .83;
   float wake = 1. - texture2D(sceneColor, vUv).a;
-  result = mix(result, vec3(.89,1.,.99), wake);
+  result = mix(result, vec3(.89,1.,.99), wake * surface);
   return result;
 }
 
@@ -137,6 +161,8 @@ void main() {
       ao += smoothstep(.04, .39, -delta) * (1. - smoothstep(.59,1.8,-delta));
     }
     color *= 1. - .042 * ao;
+    float surface = 1.;
+    if (hasAnimals) color = swimmers(color,ray,depth,surface);
   }
   float vignette = dot(screen * vec2(.83, .78), screen * vec2(.83, .78));
   color = color * (1.036 - .096 * vignette) + vec3(.006,.007,.012);

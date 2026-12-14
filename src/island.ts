@@ -160,11 +160,13 @@ export function createWorld(scene: THREE.Scene) {
   const loaded = new Map<string, { island: Place; root: THREE.Group; work?: Generator }>()
   const cells = new Map<string, Place[]>()
   const near: Place[] = []
+  const habitat: Place[] = []
 
   function stream(p: Point, range: number, immediate = false) {
     const cx = Math.round(p.x / cellSize), cz = Math.round(p.z / cellSize)
     const inRange = new Set<string>()
     near.length = 0
+    habitat.length = 0
     const radius = Math.ceil((range + 100) / cellSize)
     for (let j = cz - radius; j <= cz + radius; j++) for (let i = cx - radius; i <= cx + radius; i++) {
       const key = i + '/' + j
@@ -174,6 +176,8 @@ export function createWorld(scene: THREE.Scene) {
       for (const island of places) {
         const d = Math.hypot(island.x - p.x, island.z - p.z) - island.radius
         if (d < 12) near.push(island)
+        // Include the full approach and exit of an offshore pod, even at close zoom.
+        if (d < 140) habitat.push(island)
         if (island.landmark === 'dolphins') continue
         if (d > range + 22 || loaded.has(island.key)) continue
         const root = new THREE.Group()
@@ -209,5 +213,5 @@ export function createWorld(scene: THREE.Scene) {
       for (const part of root.children) part.userData.update?.(time)
     }
   }
-  return { stream, near, animate }
+  return { stream, near, habitat, animate }
 }

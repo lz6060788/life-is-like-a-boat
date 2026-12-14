@@ -49,9 +49,16 @@ export function createOcean(renderer: THREE.WebGLRenderer, camera: THREE.Perspec
     samples: Math.min(4, renderer.capabilities.maxSamples),
     depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType),
   })
+  // A swimming animal must not raise the seabed or generate a ring of surf.
+  const animals = new THREE.WebGLRenderTarget(1, 1, {
+    depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType),
+    samples: Math.min(2, renderer.capabilities.maxSamples),
+  })
   const map = waterTexture()
   const uniforms = {
     sceneColor: { value: target.texture }, sceneDepth: { value: target.depthTexture },
+    animalColor: { value: animals.texture }, animalDepth: { value: animals.depthTexture },
+    hasAnimals: { value: false },
     surfaceTex: { value: map }, clock: { value: 0 }, eye: { value: camera.position },
     rayMatrix: { value: new THREE.Matrix4() },
     planes: { value: new THREE.Vector2() }, pixels: { value: new THREE.Vector2() },
@@ -76,10 +83,18 @@ export function createOcean(renderer: THREE.WebGLRenderer, camera: THREE.Perspec
     resize() {
       const size = renderer.getDrawingBufferSize(uniforms.pixels.value)
       target.setSize(size.x, size.y)
+      animals.setSize(size.x, size.y)
     },
-    render(scene: THREE.Scene, t: number, boat: THREE.Object3D) {
+    render(scene: THREE.Scene, t: number, boat: THREE.Object3D, swimmers: THREE.Scene | null) {
       renderer.setRenderTarget(target)
       renderer.render(scene, camera)
+      uniforms.hasAnimals.value = swimmers !== null
+      if (swimmers) {
+        renderer.setRenderTarget(animals)
+        renderer.setClearAlpha(0)
+        renderer.render(swimmers, camera)
+        renderer.setClearAlpha(1)
+      }
       renderer.setRenderTarget(null)
       uniforms.clock.value = t
       uniforms.planes.value.set(camera.near, camera.far)

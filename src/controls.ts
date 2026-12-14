@@ -5,7 +5,7 @@ import { createChart } from './chart'
 
 const byId = (id: string) => document.getElementById(id)!
 
-export function controls(canvas: HTMLCanvasElement, audio: SeaAudio, initialZoom: number, reset: () => number) {
+export function controls(canvas: HTMLCanvasElement, audio: SeaAudio, initialZoom: number, reset: (route?: string) => number) {
   const help = byId('guide-title').closest('dialog')!
   const stick = byId('stick'), handle = stick.firstElementChild as HTMLElement
   const sound = byId('sound'), full = byId('full')
@@ -20,10 +20,10 @@ export function controls(canvas: HTMLCanvasElement, audio: SeaAudio, initialZoom
     dx = dy = pinch = 0
     stick.hidden = true
   }
-  function home() {
+  function home(route?: string) {
     clear()
     chart.clear()
-    zoom = reset()
+    zoom = reset(route)
   }
   const chart = createChart(clear)
   window.addEventListener('blur', clear)
@@ -88,21 +88,36 @@ export function controls(canvas: HTMLCanvasElement, audio: SeaAudio, initialZoom
     }
   })
 
+  function showRoutes(visible: boolean) {
+    byId('guide-title').textContent = visible ? '动物观赏航线' : '航行指南'
+    byId('guide-controls').hidden = visible
+    byId('routes').hidden = !visible
+    help.scrollTop = 0
+  }
+  byId('watch').onclick = () => {
+    showRoutes(true)
+    help.querySelector<HTMLButtonElement>('.route-list button')!.focus()
+  }
+  byId('guide-back').onclick = () => {
+    showRoutes(false)
+    byId('watch').focus()
+  }
   byId('help').onclick = () => {
     clear()
+    showRoutes(false)
     help.returnValue = ''
     help.showModal()
   }
   help.onclose = () => {
     byId('help').blur()
-    if (help.returnValue === 'home') home()
+    if (help.returnValue) home(help.returnValue)
   }
   help.onclick = e => { if (e.target === help) help.close() }
   sound.onclick = async () => {
     sound.blur()
     const on = await audio.toggle()
     sound.setAttribute('aria-pressed', String(on))
-    sound.title = on ? '关闭海浪声' : '开启海浪声'
+    sound.title = on ? '关闭海浪与动物声' : '开启海浪与动物声'
     sound.setAttribute('aria-label',sound.title)
   }
   if (!document.fullscreenEnabled) full.style.display = 'none'

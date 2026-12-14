@@ -1,0 +1,175 @@
+import * as THREE from 'three'
+import { createDolphins } from '../dolphins.ts'
+import { randomFrom } from '../noise.ts'
+import type { Place } from '../places.ts'
+import type { Vessel } from '../sailing.ts'
+import { createFeeding } from './feeding.ts'
+import { createFlyingFish } from './flying.ts'
+import { depthSampler, whalePass } from './habitat.ts'
+import { createMantas } from './mantas.ts'
+import { createShoal } from './shoal.ts'
+import { createTurtles } from './turtles.ts'
+import { createWhale } from './whale.ts'
+import type { Encounter, WildlifeSound } from './types.ts'
+
+export type Preview = 'whale' | 'dolphins' | 'flying' | 'turtles' | 'mantas' | 'terns'
+type Species = Preview | 'shoal'
+
+// Optional deep-water starting positions for inspecting a particular encounter.
+// These still go through the regular depth checks, simulation and controls.
+export function previewAt(boat: Vessel, name: string | null): Preview | undefined {
+  if (name === 'turtles') return name
+  if (name !== 'whale' && name !== 'dolphins' && name !== 'flying' && name !== 'mantas' && name !== 'terns') return
+  boat.x = 0
+  boat.z = -63
+  boat.yaw = name === 'flying' || name === 'dolphins' ? Math.PI/2 : -.95
+  boat.vx = name === 'flying' ? 10.4 : name === 'dolphins' ? 6 : 0
+  return name
+}
+
+function release(group: THREE.Group) {
+  group.removeFromParent()
+  group.traverse(o => {
+    if (!(o instanceof THREE.Mesh)) return
+    if (o instanceof THREE.InstancedMesh) o.dispose()
+    o.geometry.dispose()
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.dispose()
+  })
+}
+
+export function createWildlife(scene: THREE.Scene, places: Place[], preview?: Preview,
+  seed = Math.random()*4294967296, sound?: WildlifeSound) {
+  const random = randomFrom(seed)
+  const nextSeed = () => Math.floor(4294967296*random())
+  const depth = depthSampler(places)
+  const swimmers = new THREE.Scene()
+  const sun = new THREE.DirectionalLight(0xfff4de,2.67)
+  sun.position.set(45,63,-33)
+  swimmers.add(sun, new THREE.HemisphereLight(0xd6e4fa,0xacafc8,1.55))
+  const active = new Map<Species,Encounter>()
+  let t = 0, check = 0, quiet = 0, first = true, lastPod = -Infinity
+  let due: Record<Species,number>
+  function reset(route?: Preview) {
+    preview = route
+    for (const [name,event] of active) remove(name,event)
+    first = true
+    t = check = quiet = 0
+    lastPod = -Infinity
+    due = {
+      shoal: 15+random()*15, dolphins: 60+random()*60, whale: 300+random()*300,
+      flying: 0, turtles: 0, mantas: 32+random()*41, terns: 35+random()*48,
+    }
+  }
+  reset(preview)
+
+  function add(name: Species, event: Encounter | null) {
+    if (!event) return false
+    event.body.name = name
+    swimmers.add(event.body)
+    scene.add(event.effects)
+    active.set(name,event)
+    due.shoal = t + 15 + random()*15
+    if (name === 'flying') due.flying = t + 36
+    if (name === 'turtles') due.turtles = t + 43 + random()*28
+    if (name === 'mantas') due.mantas = t + 102 + random()*76
+    if (name === 'terns') due.terns = t + 90 + random()*69
+    if (name === 'dolphins') {
+      lastPod = t
+      due.dolphins = t + 60 + random()*60
+    }
+    if (name === 'whale') due.whale = t + 300 + random()*300
+    return true
+  }
+
+  function remove(name: Species, event: Encounter) {
+    release(event.body)
+    release(event.effects)
+    active.delete(name)
+  }
+
+  // Check the water ahead and to either side. Turtles stay over a visible
+  // shelf. A feeding flock should be visible before the bow reaches the fish.
+  function nearReef(boat: Vessel, speed: number) {
+    for (let i=0; i<10; i++) {
+      const angle = boat.yaw + (random()-.5)*(speed>1 ? 1.9 : 6.28)
+      const reach = 6+speed*2.2+random()*6
+      const x = boat.x+Math.sin(angle)*reach, z = boat.z-Math.cos(angle)*reach
+      const d = depth(x,z)
+      if (d>=2 && d<=5.2 && add('turtles',createTurtles({x,z},nextSeed(),depth))) return true
+    }
+    return false
+  }
+
+  function feedingGround(boat: Vessel, speed: number) {
+    const fx = Math.sin(boat.yaw), fz = -Math.cos(boat.yaw)
+    const ahead = 7 + speed*4.2
+    const side = random() < .5 ? -1 : 1
+    for (const sign of [side,-side]) {
+      const offset = sign*(8+random()*5)
+      const x = boat.x+fx*ahead-fz*offset, z = boat.z+fz*ahead+fx*offset
+      if (add('terns',createFeeding({x,z},nextSeed(),depth,sound))) return true
+    }
+    return false
+  }
+
+  function schedule(boat: Vessel) {
+    const speed = Math.hypot(boat.vx,boat.vz)
+    const water = depth(boat.x,boat.z)
+    const channel = places.some(p => p.landmark === 'dolphins' && Math.hypot(boat.x-p.x,boat.z-p.z) < p.radius)
+    const opening = first
+    first = false
+    const demo = preview
+    preview = undefined
+    if (opening && !demo) {
+      add('shoal',createShoal({ x:-5,z:1.6 },nextSeed(),depth,true))
+      return
+    }
+    if (demo === 'turtles' && add('turtles',createTurtles({x:-4,z:0},7,depth))) return
+    if (demo === 'mantas' && add('mantas',createMantas(boat,9,depth))) return
+    if (demo === 'terns' && add('terns',createFeeding({x:boat.x-9,z:boat.z-5},26,depth,sound))) return
+    if (water > 9.5 && (demo === 'whale' || (t >= due.whale && Math.abs(boat.spin)<.28))) {
+      const path = whalePass(boat,depth,demo ? randomFrom(86) : random)
+      if (path) {
+        add('whale',createWhale(path.start,path.yaw,nextSeed(),sound))
+        return
+      }
+    }
+    if (water > 5 && (demo === 'dolphins' || (speed > 1.2 && (t >= due.dolphins || (channel && t-lastPod>50))))) {
+      add('dolphins',createDolphins(boat,nextSeed(),15+15*random(),depth,sound))
+      return
+    }
+    if (active.size || (t < due.shoal && !demo)) return
+    if (t>=due.turtles && water<7 && speed<4.5 && nearReef(boat,speed)) return
+    if (t>=due.mantas && water>6 && speed<6.2 && add('mantas',createMantas(boat,nextSeed(),depth))) return
+    if (t>=due.terns && water>5 && feedingGround(boat,speed)) return
+    if (water > 3 && speed >= 7 && t>=due.flying && (demo || random()<.7)) {
+      if (add('flying',createFlyingFish(boat,nextSeed(),depth))) return
+    }
+    // When anchored offshore allow longer quiet spells between schools.
+    if (speed < .8 && water > 6 && random()<.85) return
+    const ahead = 10+speed*1.34
+    for (let i=0; i<6; i++) {
+      const yaw = boat.yaw + (random()-.5)*(speed > 2 ? .78 : 5.9)
+      const x = boat.x+Math.sin(yaw)*ahead, z = boat.z-Math.cos(yaw)*ahead
+      if (depth(x,z)<2) continue
+      if (add('shoal',createShoal({x,z},nextSeed(),depth))) return
+    }
+  }
+
+  function update(dt: number, boat: Vessel) {
+    if (dt <= 0) return
+    t += dt
+    if (t >= check && t >= quiet) {
+      check = t + .48
+      // Travelling through a channel should still attract a pod if a school
+      // is swimming behind us. Larger encounters always have the sea to themselves.
+      if (!active.size || (active.size===1 && active.has('shoal'))) schedule(boat)
+    }
+    for (const [name,event] of active) {
+      if (event.update(dt,boat,depth)) continue
+      if (name !== 'shoal') quiet = t + 5 + random()*6
+      remove(name,event)
+    }
+  }
+  return { update, reset, get swimmers() { return active.size ? swimmers : null } }
+}
