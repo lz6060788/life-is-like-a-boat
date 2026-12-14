@@ -91,7 +91,9 @@ export function createStilts(): THREE.Group {
     rod([x,top+.02,z],[x,top+.08,z],.149,beam)
     rod([x,top+.08,z],[x,top+.38,z],.116,glass,.128,8)
     rod([x,top+.38,z],[x,top+.48,z],.168,beam,.059,8)
-    light(x,top+.23,z,1.28,.61)
+    const center = new THREE.Vector3(x,top+.23,z).applyMatrix4(pose)
+    lights.light(center,1.28,.61)
+    lights.reflect(center,.85)
     light(x,.85,z,1.38,.28,true)
   }
   for (const { x, z, w, d } of [...decks, ...bridges]) {

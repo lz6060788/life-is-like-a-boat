@@ -201,7 +201,8 @@ export function createLighthouse(): THREE.Group {
   }))
   lantern.position.set(cx,9.075,cz)
   root.add(lantern)
-  lights.light(lantern.position,3.28,.79)
+  lights.light(lantern.position,3.65,1.08)
+  lights.reflect(lantern.position,1.18,bearing.value)
   lights.light(p(cx,8.19,cz),1.74,.43,true)
   const illuminate = lights.install(root)
 

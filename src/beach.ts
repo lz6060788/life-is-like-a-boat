@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { createCampfire } from './campfire.ts'
+import { lanterns } from './lanterns.ts'
 
 const point = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 const up = point(0, 1, 0)
@@ -8,6 +10,7 @@ const tau = Math.PI * 2
 /** Local shore at z=0. Place this whole group with the pier pointing out to sea. */
 export function createBeach(height: (x: number, z: number) => number): THREE.Group {
   const parts: THREE.BufferGeometry[] = []
+  const lamps = lanterns(0xffdfae)
   const sand = (x: number, z: number, lift = 0) => point(x, height(x, z) + lift, z)
   const timber = 0x79503b
   const linen = 0xfff3d9
@@ -41,6 +44,7 @@ export function createBeach(height: (x: number, z: number) => number): THREE.Gro
   // The deck planks are uneven at their ends, with occasional sun-bleached boards.
   const boards = [0xba8963, 0xc39573, 0xd1a17d, 0xc08c6a, 0xb78362, 0xd2a582, 0xc09071]
   const step = 4.75 / 22
+  const pierEnd = 3.73
   for (let i = 0; i < 22; i++) {
     const z = -0.85 + (i + 0.5) * step
     const board = new THREE.BoxGeometry(1.55 + 0.045 * Math.sin(i * 12), 0.088, step - 0.014)
@@ -54,10 +58,20 @@ export function createBeach(height: (x: number, z: number) => number): THREE.Gro
     const x = side * 0.722
     add(new THREE.BoxGeometry(0.14, 0.21, 4.72).translate(side * 0.58, 0.24, 1.525), timber)
     let last: THREE.Vector3 | undefined
-    for (const z of [-0.65, 1.49, 3.73]) {
+    for (const z of [-0.65, 1.49, pierEnd]) {
       const top = 0.87 + Math.sin(4 * z + x) * 0.085
       rod(point(x, Math.min(-1.1, height(x, z) - 0.1), z), point(x, top, z), 0.082, 0x5e4336)
       rod(point(x, top, z), point(x, top + 0.009, z), 0.077, 0xbf9771)
+      if (z === pierEnd) {
+        const center = point(x,top+.19,z)
+        rod(point(x,top,z),point(x,top+.055,z),.143,0x49332a)
+        const glass = new THREE.CylinderGeometry(.099,.109,.27,8,1,true).toNonIndexed()
+        lamps.panes.push(...glass.translate(center.x,center.y,center.z).getAttribute('position').array)
+        rod(point(x,top+.33,z),point(x,top+.39,z),.139,0x49332a)
+        lamps.light(center,1.55,.78)
+        lamps.light(point(x*.83,.445,z-.13),1.32,.37,true)
+        lamps.reflect(center,.86)
+      }
       const knot = point(x, top - 0.13, z)
       for (const dy of [-0.02, 0.02]) {
         add(new THREE.TorusGeometry(0.083, 0.021, 4, 10).rotateX(Math.PI / 2)
@@ -162,6 +176,13 @@ export function createBeach(height: (x: number, z: number) => number): THREE.Gro
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
   const mesh = new THREE.Mesh(mergeGeometries(parts), material)
   mesh.castShadow = mesh.receiveShadow = true
-  group.add(mesh)
+  const fire = createCampfire(pit,height)
+  group.add(mesh,fire)
+  const illuminate = lamps.install(group)
+  group.userData.update = (time:number,night=0) => {
+    fire.userData.update(time,night)
+    illuminate(night)
+  }
+  group.userData.update(0)
   return group
 }

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { lanterns } from './lanterns'
+import { lanterns } from './lanterns.ts'
 
 type Point = [number, number, number]
 const up = new THREE.Vector3(0, 1, 0)
@@ -193,7 +193,9 @@ export function createBoat() {
   boat.rod([0,.98,1.93],[0,1.06,1.93],.128,walnut,.038)
   const glass = new THREE.CylinderGeometry(.087,.087,.21,8).translate(0,.875,1.93).toNonIndexed()
   lamp.panes.push(...glass.getAttribute('position').array)
-  lamp.light(new THREE.Vector3(0,.875,1.93),1.15,1.64)
+  const stern = new THREE.Vector3(0,.875,1.93)
+  lamp.light(stern,1.15,1.64)
+  lamp.reflect(stern,.86)
   lamp.light(new THREE.Vector3(0,.56,1.68),1.07,.52,true)
   const lightStern = lamp.install(root)
   root.add(boat.mesh(material))

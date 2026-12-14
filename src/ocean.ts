@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import oceanShader from './ocean.glsl?raw'
+import { createReflections } from './reflections'
 import { hash, lerp, smooth } from './noise'
 
 // Seamless noise and two derivatives of the surface height in RG, broad variation
@@ -77,7 +78,8 @@ export function createOcean(renderer: THREE.WebGLRenderer, camera: THREE.Perspec
   }))
   quad.frustumCulled = false
   const post = new THREE.Scene()
-  post.add(quad)
+  const lights = createReflections(map,target.depthTexture!,animals.depthTexture!)
+  post.add(quad,lights.mesh)
   const flat = new THREE.Camera()
   return {
     map,
@@ -103,6 +105,7 @@ export function createOcean(renderer: THREE.WebGLRenderer, camera: THREE.Perspec
       uniforms.rayMatrix.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
       const a = boat.rotation.y
       uniforms.hull.value.set(boat.position.x, boat.position.z, Math.sin(a), Math.cos(a))
+      lights.update(scene,camera,t,swimmers!==null,phases.z)
       renderer.render(post, flat)
     },
   }

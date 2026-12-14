@@ -1,9 +1,21 @@
 import * as THREE from 'three'
 
+export interface WaterLight {
+  at: THREE.Vector3
+  power: number
+  bearing?: THREE.Vector2
+}
+
+export const lanternPower = (night:number) => THREE.MathUtils.smoothstep(night,.04,.85)
+
 // One lit glass mesh and a single transparent batch for each landmark.
 // Keep light on the deck separate from the camera-facing haze at the lamp.
 export function lanterns(glass: number) {
   const panes: number[] = [], centers: number[] = [], corners: number[] = [], indices: number[] = []
+  const reflections: WaterLight[] = []
+  function reflect(at: THREE.Vector3, power: number, bearing?: THREE.Vector2) {
+    reflections.push({at:at.clone(),power,bearing})
+  }
   function light(at: THREE.Vector3, radius: number, power: number, pool = false) {
     const start = centers.length/3
     for (let i=0; i<4; i++) {
@@ -57,12 +69,13 @@ export function lanterns(glass: number) {
         }`,
     }))
     haze.frustumCulled = false
+    haze.userData.reflections = reflections
     root.add(lit,haze)
     return (night: number) => {
-      strength.value = THREE.MathUtils.smoothstep(night,.04,.85)
+      strength.value = lanternPower(night)
       haze.visible = strength.value>0
       material.emissiveIntensity = strength.value*.93
     }
   }
-  return { panes,light,install }
+  return { panes,light,reflect,install }
 }
