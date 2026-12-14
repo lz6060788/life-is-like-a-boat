@@ -14,6 +14,7 @@ import { createTurtles } from '../src/wildlife/turtles.ts'
 import { createMantas } from '../src/wildlife/mantas.ts'
 import { createFeeding } from '../src/wildlife/feeding.ts'
 import { createJellies } from '../src/wildlife/jellies.ts'
+import { createWhaleShark } from '../src/wildlife/whale-shark.ts'
 
 const deep = () => 13
 const area = []
@@ -151,7 +152,7 @@ test('open sea scheduling respects cooldowns without preview flags', () => {
 })
 
 test('preview routes use the real habitat, pause freezes the scene and home releases GPU resources', () => {
-  for (const name of ['dolphins','flying','whale','terns','turtles','mantas','jellies']) {
+  for (const name of ['dolphins','flying','whale','terns','turtles','mantas','jellies','shark']) {
     const boat = launch(), scene = new Scene()
     const wildlife = createWildlife(scene,area,previewAt(boat,name),31)
     wildlife.update(.06,boat)
@@ -268,4 +269,23 @@ test('jellyfish pulse underwater and drift away from the passage of the boat', (
   assert.ok(delta/p.count>.3)
   for (let i=0;i<370;i++) if (!calm.update(.05,idle,depth)) return
   assert.fail('jellyfish should finish drifting away')
+})
+
+test('a whale shark requires a deep lane and its dorsal fin stays submerged', () => {
+  const boat=launch()
+  previewAt(boat,'shark')
+  assert.equal(createWhaleShark(boat,2,()=>6),null)
+  const shark = createWhaleShark(boat,2,depth)
+  let cruising = 0
+  for(let i=0;i<540;i++) {
+    const alive = shark.update(.05,boat,depth)
+    const top = highest(shark)
+    assert.ok(top<0)
+    if(top> -2.1) cruising++
+    if(!alive) {
+      assert.ok(cruising>110 && i>420)
+      return
+    }
+  }
+  assert.fail('shark should have left the area')
 })
