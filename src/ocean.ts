@@ -1,0 +1,92 @@
+import * as THREE from 'three'
+import oceanShader from './ocean.glsl?raw'
+import { hash, lerp, smooth } from './noise'
+
+// Seamless noise and two derivatives of the surface height in RG, broad variation
+// in B, and a band-limited caustic network in A. Generated once, with mipmaps.
+export function waterTexture() {
+  const size = 512
+  const data = new Uint8Array(size * size * 4)
+  function field(x: number, z: number, n: number) {
+    const i = Math.floor(x), j = Math.floor(z)
+    const u = smooth(0, 1, x - i), v = smooth(0, 1, z - j)
+    const a = i & (n-1), b = (i+1) & (n-1), c = j & (n-1), d = (j+1) & (n-1)
+    return lerp(lerp(hash(a, c), hash(b, c), u), lerp(hash(a, d), hash(b, d), u), v) / 4294967296
+  }
+  const values = new Float32Array(size * size)
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    const x = i / size, z = j / size
+    const k = j * size + i
+    values[k] = field(x * 16, z * 16, 16) + .43 * field(x * 32, z * 32, 32) + .13 * field(x * 64, z * 64, 64)
+    data[k * 4 + 2] = 255 * (.68 * field(x*8, z*8, 8) + .32 * field(x*16, z*16, 16))
+    const a = x * 16, b = z * 16
+    let f1 = 9, f2 = 9
+    for (let m = Math.floor(a)-1; m <= Math.floor(a)+1; m++)
+      for (let n = Math.floor(b)-1; n <= Math.floor(b)+1; n++) {
+        const h = hash(m & 15, n & 15)
+        const d = (m + .1 + (h & 65535)/81920 - a)**2 + (n + .1 + (h >>> 16)/81920 - b)**2
+        if (d < f1) { f2 = f1; f1 = d }
+        else if (d < f2) f2 = d
+      }
+    data[k * 4 + 3] = 255 * (1 - smooth(0, .18, Math.sqrt(f2) - Math.sqrt(f1)))
+  }
+  const get = (i: number, j: number) => values[(j & (size-1)) * size + (i & (size-1))]
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    const k = (j * size + i) * 4
+    data[k] = 128 + 120 * Math.tanh((get(i+2,j) - get(i-2,j)) * 6)
+    data[k+1] = 128 + 120 * Math.tanh((get(i,j+2) - get(i,j-2)) * 6)
+  }
+  const map = new THREE.DataTexture(data, size, size)
+  map.wrapS = map.wrapT = THREE.RepeatWrapping
+  map.minFilter = THREE.LinearMipmapLinearFilter
+  map.magFilter = THREE.LinearFilter
+  map.generateMipmaps = map.needsUpdate = true
+  return map
+}
+
+export function createOcean(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera) {
+  const target = new THREE.WebGLRenderTarget(1, 1, {
+    samples: Math.min(4, renderer.capabilities.maxSamples),
+    depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType),
+  })
+  const map = waterTexture()
+  const uniforms = {
+    sceneColor: { value: target.texture }, sceneDepth: { value: target.depthTexture },
+    surfaceTex: { value: map }, clock: { value: 0 }, eye: { value: camera.position },
+    rayMatrix: { value: new THREE.Matrix4() },
+    planes: { value: new THREE.Vector2() }, pixels: { value: new THREE.Vector2() },
+    hull: { value: new THREE.Vector4() },
+  }
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    uniforms, depthTest: false, depthWrite: false,
+    vertexShader: `
+      varying vec2 vUv;
+      void main(){
+        vUv = uv;
+        gl_Position = vec4(position.xy, 0., 1.);
+      }`,
+    fragmentShader: oceanShader,
+  }))
+  quad.frustumCulled = false
+  const post = new THREE.Scene()
+  post.add(quad)
+  const flat = new THREE.Camera()
+  return {
+    map,
+    resize() {
+      const size = renderer.getDrawingBufferSize(uniforms.pixels.value)
+      target.setSize(size.x, size.y)
+    },
+    render(scene: THREE.Scene, t: number, boat: THREE.Object3D) {
+      renderer.setRenderTarget(target)
+      renderer.render(scene, camera)
+      renderer.setRenderTarget(null)
+      uniforms.clock.value = t
+      uniforms.planes.value.set(camera.near, camera.far)
+      uniforms.rayMatrix.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
+      const a = boat.rotation.y
+      uniforms.hull.value.set(boat.position.x, boat.position.z, Math.sin(a), Math.cos(a))
+      renderer.render(post, flat)
+    },
+  }
+}

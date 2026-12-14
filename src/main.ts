@@ -1,0 +1,108 @@
+import * as THREE from 'three'
+import './style.css'
+import { createWorld } from './island'
+import { createBoat } from './boat'
+import { createOcean } from './ocean'
+import { createWake } from './wake'
+import { launch, sail } from './sailing'
+import { controls } from './controls'
+import { SeaAudio } from './audio'
+import { fitSun } from './sun'
+import { regionAt } from './places'
+import { clamp, lerp, smooth } from './noise'
+
+const canvas = document.querySelector('canvas')!
+const loading = document.getElementById('loading')!
+const context = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' })
+if (!context) {
+  loading.textContent = '需要支持 WebGL 2 的浏览器，请开启硬件加速后重试。'
+  throw new Error('WebGL 2 unavailable')
+}
+const renderer = new THREE.WebGLRenderer({ canvas, context, alpha: false })
+renderer.setClearColor(0, 1)
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = THREE.PCFSoftShadowMap
+const camera = new THREE.PerspectiveCamera(29, 1, 1, 800)
+const worldScene = new THREE.Scene()
+const sun = new THREE.DirectionalLight(0xfff4de, 2.67)
+sun.castShadow = true
+const mobile = matchMedia('(pointer: coarse)').matches
+sun.shadow.mapSize.setScalar(mobile ? 1536 : 3072)
+worldScene.add(sun, sun.target, new THREE.HemisphereLight(0xd6e4fa,0xacafc8,1.55))
+
+const boat = createBoat()
+boat.root.scale.setScalar(1.16)
+const ocean = createOcean(renderer,camera)
+const wake = createWake(ocean.map)
+worldScene.add(boat.root, wake.mesh)
+const world = createWorld(worldScene)
+let b = launch()
+const audio = new SeaAudio()
+let zoom = 1, focusX = 0, focusZ = 3.6, sailing = false, refresh = true
+const ui = controls(canvas, audio, zoom, () => {
+  b = launch()
+  sailing = false
+  focusX = 0
+  focusZ = 3.6
+  zoom = 1
+  wake.reset()
+  refresh = true
+  return zoom
+})
+
+function resize() {
+  const w = innerWidth, h = innerHeight
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, mobile ? 1.6 : 1.75, Math.sqrt(3100000 / (w*h))))
+  renderer.setSize(w,h,false)
+  camera.aspect = w/h
+  camera.updateProjectionMatrix()
+  ocean.resize()
+  refresh = true
+}
+window.addEventListener('resize',resize)
+resize()
+
+let last = performance.now(), time = 3.4
+function loop(now: number) {
+  const dt = ui.paused ? 0 : clamp((now - last)*.001,0,.075)
+  last = now
+  if (!dt && !refresh) return
+  time += dt
+  const input = ui.read(b.yaw)
+  if (input.thrust || input.turn) sailing = true
+  sail(b, input, world.near, dt)
+  const speed = Math.hypot(b.vx,b.vz)
+  const forwardSpeed = b.vx * Math.sin(b.yaw) - b.vz * Math.cos(b.yaw)
+  const lean = b.spin * Math.min(1,speed*.135)
+  boat.root.position.set(b.x, .038 + Math.sin(time*2.51)*.043 + Math.cos(time*1.45)*.023, b.z)
+  boat.root.rotation.set(.019*Math.sin(time*2.23) + .005*forwardSpeed,-b.yaw,
+    .031*Math.cos(time*1.83) - lean * .14, 'YXZ')
+  boat.animate(time, speed, b.spin * .6)
+  wake.update(b,time)
+
+  zoom = lerp(zoom,ui.zoom,1-Math.exp(-dt*6.5))
+  const track = sailing ? 1 : smooth(1,.52,zoom)
+  const follow = 1 - Math.exp(-dt * (sailing ? 2.2 : 4.6))
+  focusX = lerp(focusX, track * (b.x + .65*b.vx), follow)
+  focusZ = lerp(focusZ, lerp(3.6, b.z + .65*b.vz, track), follow)
+  const span = Math.max(57.6, Math.min(105, 89/camera.aspect)) * zoom
+  const distance = span / (2*Math.tan(camera.fov * Math.PI/360))
+  const pitch = (.72 + smooth(.29,.95,zoom)*.139) + smooth(1,1.65,zoom)*.12
+  camera.position.set(focusX, Math.sin(pitch)*distance, focusZ + Math.cos(pitch)*distance)
+  camera.lookAt(focusX,0,focusZ)
+  camera.near = distance * .3
+  camera.far = distance * 2.4 + 40
+  camera.updateProjectionMatrix()
+
+  const reach = fitSun(sun, camera)
+  world.stream({ x: focusX, z: focusZ },reach,refresh)
+  world.animate(time)
+  ui.show(b, speed, regionAt(b.x, b.z, world.near))
+  ocean.render(worldScene,time,boat.root)
+  if (refresh) {
+    refresh = false
+    loading.style.opacity = '0'
+    loading.setAttribute('aria-hidden','true')
+  }
+}
+renderer.setAnimationLoop(loop)

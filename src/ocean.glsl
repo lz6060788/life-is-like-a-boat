@@ -1,0 +1,144 @@
+// The opaque pass gives us a real seabed. Intersect the viewing ray with the
+// water plane and use the submerged distance for absorption, refraction and foam.
+uniform sampler2D sceneColor;
+uniform sampler2D sceneDepth;
+uniform sampler2D surfaceTex;
+uniform float clock;
+uniform mat4 rayMatrix;
+uniform vec3 eye;
+uniform vec2 planes;
+uniform vec2 pixels;
+uniform vec4 hull;
+varying vec2 vUv;
+
+float saturate01(float x){ return clamp(x, 0., 1.); }
+
+float distanceFromCamera(float z) {
+  return (planes.x * planes.y) / (planes.y + (planes.x - planes.y) * z);
+}
+
+float viewDepth(vec2 uv) {
+  return distanceFromCamera(texture2D(sceneDepth, uv).x);
+}
+
+vec3 readColor(vec2 uv){
+  return linearToOutputTexel(texture2D(sceneColor, uv)).rgb;
+}
+
+vec2 slope(vec2 uv) { return texture2D(surfaceTex, uv).rg * 2. - 1.; }
+float seaNoise(vec2 uv) { return texture2D(surfaceTex, uv).b; }
+float froth(vec2 uv) { return texture2D(surfaceTex, uv).a; }
+const mat2 skew = mat2(.86,.51,-.51,.86);
+const mat2 twist = mat2(.67,-.74,.74,.67);
+
+vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
+  float t = clock;
+  vec2 flow = vec2(t * .019, t * .014);
+  float shelf = seaNoise(p * .006);
+  float lake = seaNoise(p * .021 + flow * .08);
+  // Overlapping swells, wind-driven wavelets and capillary ripples.
+  vec2 longwave = slope(p * vec2(.018, .032) + flow);
+  vec2 curl = slope(skew * p * vec2(.034,.065) - flow * 1.32 + .005 * longwave);
+  vec2 wave = slope(twist * p * vec2(.071,.11) + flow * 1.71 + curl * .007);
+  vec2 fine = slope(p * vec2(.125,.23) - flow * 2.4 + .008 * wave);
+  vec2 normal = longwave * .60 + curl * .45 + wave * .34 + fine * .26;
+  // Invert submergedY in island.ts for optical depth.
+  float d = depth > .72 ? .72 + (depth - .72) / .28 : max(depth, 0.);
+  vec2 uv = vUv + normal * min(.105, .067 * d) / (pixels * pixelScale);
+  float occluder = -eye.y - ray.y * viewDepth(uv);
+  if (occluder < 0.) uv = vUv;
+
+  vec3 bed = readColor(uv);
+  float drop = smoothstep(1.56, 8.3, d + (shelf - .5) * d * .38);
+  float bay = smoothstep(.18, 3.5, d);
+  vec3 coast = mix(vec3(.46,.79,.78), vec3(.136,.637,.691), bay);
+  vec3 offshore = mix(vec3(.056,.253,.426), vec3(.087,.403,.536), .20 + shelf * .73);
+  vec3 sea = mix(coast, offshore, drop);
+  sea += vec3(.024,.074,.073) * (lake - .47) + vec3(.016,.022,.027) * (shelf - .5);
+  // Light filaments on the sandy floor, drifting independently of the surface.
+  vec2 seabed = p + ray.xz * min(d, 6.) * .58;
+  vec2 q = seabed * .049 + curl * .011 + .005 * longwave;
+  float caustic = froth(q + flow * .39) * froth(skew * q * 1.09 - flow * .47);
+  caustic += .17 * froth(q + flow * .39);
+  bed *= 1. + .19 * caustic * smoothstep(0.,.8,d);
+  // Cooler shadows remain visible under clear water even after red light is lost.
+  vec3 filtered = bed * mix(vec3(1.), vec3(.54,.99,1.16), smoothstep(0.,2.75,d));
+  float openWater = smoothstep(3.4, 7.65, d);
+  float absorption = mix(1. - .94 * exp(-.57 * d), 1., openWater);
+  vec3 result = mix(filtered, sea, absorption);
+  float shade = 1. - smoothstep(.10,.89,bed.g);
+  result *= 1. - (1. - openWater) * bay * .48 * shade;
+  result += (1. - openWater) * smoothstep(1.8,3.5,d) * shade * vec3(.01,.043,.056);
+  result += .022 * vec3(.76,1.,1.) * caustic * bay * (1. - openWater);
+  float moving = smoothstep(0.,.7,d);
+  float fresnel = pow(1. + normalize(ray).y, 3.);
+  result += moving * (vec3(.48,.76,.97) * fresnel * .39 +
+    (normal.y * .029 + normal.x * .015 + longwave.y * .025) * mix(.6,1.,drop));
+  // Small wind streaks only appear when two deep-water swells meet.
+  float wind = seaNoise(p * vec2(.014,.045) + flow * .69);
+  float spindrift = smoothstep(.61,.84,wind) * smoothstep(.46,.79,curl.y) *
+    smoothstep(.15,.84,longwave.y + .23*wave.y);
+  result += openWater * spindrift * (.15 + .38 * max(0., fine.y));
+
+  // Broken sun path, strongest on the windward faces of short waves.
+  vec3 n = normalize(vec3(normal.x * .25, 1., normal.y * .25));
+  vec3 halfVector = normalize(normalize(vec3(.46, .76, -.49)) - normalize(ray));
+  float highlight = max(0., dot(n, halfVector));
+  float glint = pow(highlight, 967.) + .45 * pow(highlight, 1750.);
+  result += vec3(1.,.979,.90) * moving * (.046 * pow(highlight, 35.) + glint * .67) * (.09 + 1.15 * lake);
+
+  // Two independent surf fronts with uneven, dissolving edges.
+  float grains = seaNoise(p * .18 - flow * 1.22);
+  float rim = d + tide + .068 * (grains - .5);
+  float aa = .012 + min(.043, pixelScale * .25);
+  float edge = 1. - smoothstep(.013, .028 + aa, abs(rim - .045));
+  float cycle = fract(t * .143 + lake * .18);
+  float width = .48 + 1.12 * (1. - cycle);
+  float crest = abs(rim - width + normal.x * .057 + .23 * (lake-.5));
+  float line = (1. - smoothstep(.014, .050 + aa, crest)) * smoothstep(.27,.55,grains * .44 + .56 * lake);
+  line *= smoothstep(0.,.18, cycle) * (1. - smoothstep(.64,1.,cycle));
+  float foam = edge * (.27 + .45 * grains) + line * .72 + .14 * exp(-crest * 7.) * grains;
+  foam += .13 * (1. - smoothstep(.0,.36,rim)) * (grains + caustic);
+  result = mix(result, vec3(.958,1.,.984), saturate01(foam));
+  // Contact shade at the actual waterline follows the yaw of the boat.
+  vec2 local = mat2(hull.w,hull.z,-hull.z,hull.w) * (p - hull.xy);
+  float ellipse = length(local / vec2(.96, 2.43));
+  float along = local.y / 2.36;
+  float gunwale = abs(local.x) - .94 * (1.-along*along);
+  float lap = abs(gunwale - .06 - .08 * sin(local.y*3.9+t*3.) + .07 * curl.y);
+  float cap = 1. - smoothstep(.91,1.06,abs(along));
+  result *= 1. - .43 * (1. - smoothstep(.58,1.26,ellipse));
+  result += (1. - smoothstep(.0,.10,lap)) * grains * cap * .83;
+  float wake = 1. - texture2D(sceneColor, vUv).a;
+  result = mix(result, vec3(.89,1.,.99), wake);
+  return result;
+}
+
+void main() {
+  vec2 screen = vUv * 2. - 1.;
+  vec4 farPoint = rayMatrix * vec4(screen, 1., 1.);
+  vec3 ray = farPoint.xyz - eye * farPoint.w;
+  vec2 p = eye.xz - ray.xz * eye.y / ray.y;
+  float depth = -eye.y - viewDepth(vUv) * ray.y;
+  float tide = .072 * sin(.93 * clock + p.x * .37 + sin(p.y * .63))
+             + .036 * sin(1.72 * clock + .83 * p.y + .51 * p.x);
+  float pixelScale = length(dFdx(p));
+  vec3 color;
+  if (depth + tide > 0.) {
+    color = water(ray, p, depth, tide, pixelScale);
+  } else {
+    color = readColor(vUv);
+    // Soft ambient occlusion at small contacts on sand and foliage.
+    float ao = 0.;
+    for (int i=0; i<6; ++i) {
+      float a = float(i) * 2.39996;
+      vec2 offset = vec2(sin(a), cos(a)) * (.14 + .089 * float(i));
+      float delta = -eye.y - viewDepth(vUv + offset / (pixels * pixelScale)) * ray.y - depth;
+      ao += smoothstep(.04, .39, -delta) * (1. - smoothstep(.59,1.8,-delta));
+    }
+    color *= 1. - .042 * ao;
+  }
+  float vignette = dot(screen * vec2(.83, .78), screen * vec2(.83, .78));
+  color = color * (1.036 - .096 * vignette) + vec3(.006,.007,.012);
+  gl_FragColor = vec4(color, 1.);
+}

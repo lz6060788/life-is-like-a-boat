@@ -1,0 +1,147 @@
+import { clamp } from './noise'
+import type { Helm, Vessel } from './sailing'
+import type { SeaAudio } from './audio'
+import { createChart } from './chart'
+
+const byId = (id: string) => document.getElementById(id)!
+
+export function controls(canvas: HTMLCanvasElement, audio: SeaAudio, initialZoom: number, reset: () => number) {
+  const help = byId('guide-title').closest('dialog')!
+  const stick = byId('stick'), handle = stick.firstElementChild as HTMLElement
+  const sound = byId('sound'), full = byId('full')
+  const keys = new Set<string>()
+  const touches = new Map<number, PointerEvent>()
+  let ox = 0, oy = 0, dx = 0, dy = 0, pinch = 0
+  let zoom = initialZoom
+
+  function clear() {
+    keys.clear()
+    touches.clear()
+    dx = dy = pinch = 0
+    stick.hidden = true
+  }
+  function home() {
+    clear()
+    chart.clear()
+    zoom = reset()
+  }
+  const chart = createChart(clear)
+  window.addEventListener('blur', clear)
+  document.addEventListener('visibilitychange', clear)
+  window.addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || help.open) return
+    if (e.code === 'KeyM' && !e.repeat) chart.open()
+    if (chart.active) return
+    if (e.code === 'KeyR' && !e.repeat) home()
+    if (/^(Arrow(Left|Right|Up|Down)|Key[WASD]|Space)$/.test(e.code)) {
+      if (e.target instanceof HTMLButtonElement && e.code === 'Space') return
+      e.preventDefault()
+      keys.add(e.code)
+    }
+  })
+  window.addEventListener('keyup', e => keys.delete(e.code))
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault()
+    zoom = clamp(zoom * Math.exp(.001 * e.deltaY * (e.deltaMode ? 18 : 1)), .29, 1.68)
+  }, { passive: false })
+  function distance() {
+    const [a,b] = Array.from(touches.values())
+    return Math.max(1, Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY))
+  }
+  canvas.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return
+    touches.set(e.pointerId, e)
+    canvas.setPointerCapture(e.pointerId)
+    byId('touch-tip').style.opacity = '0'
+    if (touches.size === 1) {
+      ox = e.clientX
+      oy = e.clientY
+      stick.style.left = ox + 'px'
+      stick.style.top = oy + 'px'
+      handle.style.transform = 'none'
+      stick.hidden = false
+    } else {
+      dx = dy = 0
+      stick.hidden = true
+      pinch = distance()
+    }
+  })
+  canvas.addEventListener('pointermove', e => {
+    if (!touches.has(e.pointerId)) return
+    touches.set(e.pointerId, e)
+    if (touches.size >= 2) {
+      const next = distance()
+      zoom = clamp(zoom * pinch / next, .29, 1.68)
+      pinch = next
+    } else if (!pinch) {
+      dx = e.clientX - ox
+      dy = e.clientY - oy
+      const s = Math.min(1, 44 / Math.hypot(dx,dy))
+      handle.style.transform = 'translate(' + dx*s + 'px,' + dy*s + 'px)'
+    }
+  })
+  canvas.addEventListener('lostpointercapture', e => {
+    touches.delete(e.pointerId)
+    if (!touches.size) {
+      dx = dy = pinch = 0
+      stick.hidden = true
+    }
+  })
+
+  byId('help').onclick = () => {
+    clear()
+    help.returnValue = ''
+    help.showModal()
+  }
+  help.onclose = () => {
+    byId('help').blur()
+    if (help.returnValue === 'home') home()
+  }
+  help.onclick = e => { if (e.target === help) help.close() }
+  sound.onclick = async () => {
+    sound.blur()
+    const on = await audio.toggle()
+    sound.setAttribute('aria-pressed', String(on))
+    sound.title = on ? '关闭海浪声' : '开启海浪声'
+    sound.setAttribute('aria-label',sound.title)
+  }
+  if (!document.fullscreenEnabled) full.style.display = 'none'
+  full.onclick = () => {
+    full.blur()
+    if (document.fullscreenElement) void document.exitFullscreen()
+    else void document.documentElement.requestFullscreen()
+  }
+  document.addEventListener('fullscreenchange', () => {
+    full.title = document.fullscreenElement ? '退出全屏' : '全屏'
+    full.setAttribute('aria-label', full.title)
+  })
+  const key = (a: string,b: string) => Number(keys.has(a) || keys.has(b))
+  function read(yaw: number): Helm {
+    const brake = keys.has('Space')
+    const reach = Math.hypot(dx,dy)
+    if (reach > 6) {
+      const delta = Math.atan2(dx, -dy / .75) - yaw
+      const error = Math.atan2(Math.sin(delta), Math.cos(delta))
+      return {
+        turn: clamp(2.2 * error,-1,1),
+        thrust: clamp((reach-6)/52) * clamp(Math.cos(delta) + .24, .08, 1), brake,
+      }
+    }
+    return {
+      thrust: key('KeyW','ArrowUp') - key('KeyS','ArrowDown'),
+      turn: key('KeyD','ArrowRight') - key('KeyA','ArrowLeft'), brake,
+    }
+  }
+  const needle = byId('needle'), dial = byId('speed'), coords = byId('coords'), region = byId('region')
+  function show(b: Vessel, speed: number, label: string) {
+    chart.update(b)
+    needle.setAttribute('transform', 'rotate(' + b.yaw * 180/Math.PI + ' 40 40)')
+    const kn = (speed * 1.944).toFixed(1)
+    if (dial.textContent !== kn) dial.textContent = kn
+    if (region.textContent !== label) region.textContent = label
+    const pos = Math.round(Math.abs(b.x)) + (b.x < 0 ? ' W' : ' E') + '　' + Math.round(Math.abs(b.z)) + (b.z < 0 ? ' N' : ' S')
+    if (coords.textContent !== pos) coords.textContent = pos
+    audio.update(speed)
+  }
+  return { read, show, get zoom() { return zoom }, get paused() { return help.open || chart.active || document.hidden } }
+}

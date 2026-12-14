@@ -1,0 +1,31 @@
+import { readFile, writeFile, mkdir } from 'node:fs/promises'
+import { build } from 'vite'
+
+// A single classic script works from file:// even where module requests are blocked.
+const result = await build({
+  configFile: false,
+  logLevel: 'error',
+  build: {
+    write: false,
+    lib: { entry: 'src/main.ts', name: 'Adrift', formats: ['iife'] },
+  },
+})
+const { output } = Array.isArray(result) ? result[0] : result
+const js = output.find(file => file.type === 'chunk' && file.isEntry)
+const css = output.find(file => file.fileName.endsWith('.css'))
+if (!js || js.imports.length || js.dynamicImports.length || !css) {
+  throw new Error('Expected a self-contained script and stylesheet')
+}
+const icon = (await readFile('public/sail.svg')).toString('base64')
+const license = await readFile(new URL('../LICENSE', import.meta.resolve('three')), 'utf8')
+const projectLicense = await readFile('LICENSE', 'utf8')
+const page = (await readFile('index.html', 'utf8'))
+  .replace('./sail.svg', 'data:image/svg+xml;base64,' + icon)
+  .replace('</head>', () => '<style>' + css.source + '</style></head>')
+  .replace('<script type="module" src="/src/main.ts"></script>', () =>
+    '<script>/*!\n' + projectLicense + '\n' + license + '\n*/\n' +
+    js.code.replaceAll('</script', '<\\/script') + '</script>')
+if (page.includes('src="/src/') || !page.includes('<script>')) throw new Error('HTML entry has changed')
+await mkdir('dist', { recursive: true })
+await writeFile('dist/sail.html', page)
+console.log('Offline edition: dist/sail.html')

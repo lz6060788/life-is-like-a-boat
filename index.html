@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#15597d">
+  <title>浮舟 · Life is Like a Boat</title>
+  <link rel="icon" type="image/svg+xml" href="./sail.svg">
+</head>
+<body>
+  <canvas id="sea" aria-label="自由航行的海域，使用 W S 进退，A D 转向，或拖动屏幕驾驶"></canvas>
+  <header class="location">
+    <svg class="mark" viewBox="0 0 52 52" fill="currentColor" aria-hidden="true">
+      <path d="M24 3C23 14 16 24 7 29q9-3 17-1zM27 8q5 13 15 21-6-2-15 1zM5 32q17 5 42-1l-7 7c-8-3-10 4-18 1s-8-1-12-1z"/>
+      <path d="M1 42q6 3 11 0t12 0 13 0 12 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>
+    <div><h1 id="region">月牙环礁</h1><div id="coords"></div></div>
+  </header>
+  <nav aria-label="航行设置">
+    <button aria-label="附近海图" title="附近海图 (M)" id="map" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24"><path d="m2.5 5.5 6-2 7 2 6-2v15l-6 2-7-2-6 2zM8.5 3.5v15m7-13v15"/></svg>
+    </button>
+    <button aria-label="开启海浪声" title="开启海浪声" id="sound" aria-pressed="false">
+      <svg viewBox="0 0 24 24"><path d="M11 4 5.8 9H2.5v6h3.3l5.2 5z"/><path id="silent" d="m16 10 5 5m0-5-5 5"/><path id="playing" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>
+    </button>
+    <button aria-label="航行指南" title="航行指南" id="help" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24"><path d="M8.2 8.2a4 4 0 1 1 6.5 3.2c-1.9 1.3-2.7 2.1-2.7 4"/><circle cx="12" cy="19.4" r=".55" fill="currentColor"/></svg>
+    </button>
+    <button aria-label="全屏" title="全屏" id="full">
+      <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
+    </button>
+  </nav>
+  <aside class="instruments">
+    <svg viewBox="0 0 80 80" aria-label="船头航向">
+      <circle cx="40" cy="40" r="32" stroke-width=".9" opacity=".65" fill="none" stroke="currentColor" stroke-dasharray="181 20" transform="rotate(-72 40 40)"/>
+      <circle cx="40" cy="40" r="27" stroke="currentColor" stroke-width="3.8" opacity=".8" stroke-dasharray=".91 6.16" fill="none"/>
+      <text x="40" y="11" text-anchor="middle" font-size="11" fill="currentColor">N</text>
+      <g id="bearing" visibility="hidden">
+        <path d="M40 0 45 6 40 12 35 6Z" fill="#ffc770" stroke="#70452c" stroke-width="1"/>
+      </g>
+      <g id="needle">
+        <path d="M40 17 48 52 40 47 32 52Z" fill="white"/>
+        <path d="M40 17V47L32 52Z" fill="#bedbdc"/>
+        <path d="M40 17 43.8 34H36.2Z" fill="#ff875b"/>
+      </g>
+    </svg>
+    <div><div class="speed"><span id="speed">0.0</span> kn</div>
+      <div id="distance" hidden></div>
+    </div>
+  </aside>
+  <footer>
+    <span><kbd>W</kbd><kbd>S</kbd>进退</span>
+    <span><kbd>A</kbd><kbd>D</kbd>转向</span>
+    <span><svg viewBox="0 0 22 24"><rect x="4" y="1.5" width="14" height="21" rx="7"/><path d="M11 6v4"/></svg>缩放</span>
+  </footer>
+  <div id="touch-tip">拖动航行 · 双指缩放</div>
+  <div id="stick" hidden><div></div></div>
+  <dialog id="chart" aria-labelledby="chart-title">
+    <form method="dialog">
+      <button class="dismiss" aria-label="关闭海图"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button>
+      <h2 id="chart-title">附近海图</h2>
+      <div id="plot">
+        <canvas width="448" height="360" aria-label="海图以船为中心，正北朝上"></canvas>
+        <div id="marks"></div>
+        <svg id="vessel" viewBox="0 0 26 30" aria-label="船首方向">
+          <path d="M13 2 23 27 13 22 3 27Z" fill="#ff895f" stroke="#fff6e7" stroke-width="2"/>
+        </svg>
+      </div>
+      <div class="legend"><span>点选地标，在罗盘上标出方向</span><button id="unmark" value="clear">取消标记</button></div>
+    </form>
+  </dialog>
+  <dialog aria-labelledby="guide-title">
+    <form method="dialog">
+      <button class="dismiss" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button>
+      <h2 id="guide-title">航行指南</h2>
+      <p>穿过环礁南面的水道，驶向外海。松开按键后，小船会顺着惯性滑行。</p>
+      <dl>
+        <div><dt>前进 · 后退</dt><dd>W / S 或 ↑ / ↓</dd></div>
+        <div><dt>左转 · 右转</dt><dd>A / D 或 ← / →</dd></div>
+        <div><dt>快速减速</dt><dd>空格键</dd></div>
+        <div><dt>拖动掌舵</dt><dd>拖得越远，航速越快</dd></div>
+        <div><dt>拉近 · 拉远</dt><dd>滚轮或双指缩放</dd></div>
+        <div><dt>附近海图</dt><dd>M 或地图按钮</dd></div>
+        <div><dt>返回月牙环礁</dt><dd>R</dd></div>
+      </dl>
+      <button value="home" class="home">回到出航点</button>
+    </form>
+  </dialog>
+  <div id="loading" role="status">正在升帆…</div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
