@@ -50,7 +50,8 @@ export function createGulls(island: Island) {
     }))
     mesh.castShadow = true
     flock.add(mesh)
-    return (t: number) => {
+    return (t: number, night: number) => {
+      mesh.material.emissiveIntensity = 1-.89*night
       const a = phase + t * 4.2 / orbit - offset
       const r = radius + 1.94 * Math.cos(.32*t + index)
       mesh.position.set(r*Math.cos(a), 8.7 + Math.sin(.68*t+index), r*.81*Math.sin(a))
@@ -64,6 +65,6 @@ export function createGulls(island: Island) {
       position.needsUpdate = true
     }
   })
-  flock.userData.update = (time: number) => { for(const fly of birds) fly(time) }
+  flock.userData.update = (time: number, night = 0) => { for(const fly of birds) fly(time,night) }
   return flock
 }

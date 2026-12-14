@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { lanterns } from './lanterns'
 
 type Point = [number, number, number]
 const up = new THREE.Vector3(0, 1, 0)
@@ -184,6 +185,17 @@ export function createBoat() {
     boat.rod([side * 0.8, 0.48, 0.16], [0, 3.54, mastZ], 0.011, rope)
     boat.rod([side * 0.7, 0.475, 1.09], [side * 0.7, 0.55, 1.09], 0.038, brass)
   }
+  // Brass-capped stern light. Both the glass and its pool on the deck
+  // follow the same heave, heel and yaw as the transom.
+  const lamp = lanterns(0xffdea0)
+  boat.rod([0,.53,1.93],[0,.73,1.93],.055,walnut)
+  boat.rod([0,.73,1.93],[0,.77,1.93],.116,brass)
+  boat.rod([0,.98,1.93],[0,1.06,1.93],.128,walnut,.038)
+  const glass = new THREE.CylinderGeometry(.087,.087,.21,8).translate(0,.875,1.93).toNonIndexed()
+  lamp.panes.push(...glass.getAttribute('position').array)
+  lamp.light(new THREE.Vector3(0,.875,1.93),1.15,1.64)
+  lamp.light(new THREE.Vector3(0,.56,1.68),1.07,.52,true)
+  const lightStern = lamp.install(root)
   root.add(boat.mesh(material))
 
   const rig = new THREE.Group()
@@ -211,7 +223,9 @@ export function createBoat() {
   rig.add(mainsail.mesh, pennant.mesh)
   root.add(jib.mesh)
 
-  function animate(time: number, speed: number, turn: number) {
+  function animate(time: number, speed: number, turn: number, night = 0) {
+    lightStern(night)
+    linen.emissiveIntensity = .35-.15*night
     const wind = THREE.MathUtils.clamp(Math.abs(speed) / 10, 0, 1)
     const swell = 0.22 + 0.17 * wind + 0.04 * Math.sin(time * 2.3)
     rig.rotation.y = -0.48 + 0.115 * turn + 0.035 * Math.sin(time * 1.25)

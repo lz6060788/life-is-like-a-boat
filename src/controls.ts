@@ -2,10 +2,12 @@ import { clamp } from './noise'
 import type { Helm, Vessel } from './sailing'
 import type { SeaAudio } from './audio'
 import { createChart } from './chart'
+import { times, type Daylight, type TimeOfDay } from './daylight'
 
 const byId = (id: string) => document.getElementById(id)!
 
-export function controls(canvas: HTMLCanvasElement, audio: SeaAudio, initialZoom: number, reset: (route?: string) => number) {
+export function controls(canvas: HTMLCanvasElement, audio: SeaAudio, initialZoom: number,
+  daylight: Daylight, redraw: () => void, reset: (route?: string) => number) {
   const help = byId('guide-title').closest('dialog')!
   const stick = byId('stick'), handle = stick.firstElementChild as HTMLElement
   const sound = byId('sound'), full = byId('full')
@@ -26,10 +28,44 @@ export function controls(canvas: HTMLCanvasElement, audio: SeaAudio, initialZoom
     zoom = reset(route)
   }
   const chart = createChart(clear)
+  const clock = document.querySelector<HTMLDialogElement>('#clock')!
+  const hour = document.querySelector<HTMLInputElement>('#hour')!
+  const automatic = document.querySelector<HTMLInputElement>('#cycle')!
+  const presets = clock.querySelectorAll<HTMLButtonElement>('[data-time]')
+  function showTime() {
+    const mins = Math.min(1439,Math.floor(daylight.hour*60+1e-8))
+    const two = (n:number) => String(n).padStart(2,'0')
+    const text = two(Math.floor(mins/60))+':'+two(mins%60)
+    byId('clock-face').textContent = text
+    hour.value = String(mins)
+    hour.setAttribute('aria-valuetext',text)
+    automatic.checked = daylight.automatic
+    for (const p of presets) p.setAttribute('aria-pressed',String(
+      mins===Math.round(times[p.dataset.time as TimeOfDay]*60)))
+  }
+  function selectTime(h: number) {
+    daylight.hold(h)
+    showTime()
+    redraw()
+  }
+  for (const p of presets) p.onclick = () => selectTime(times[p.dataset.time as TimeOfDay])
+  hour.oninput = () => selectTime(hour.valueAsNumber/60)
+  automatic.onchange = () => { daylight.automatic = automatic.checked }
+  function openClock() {
+    if (clock.open) return clock.close()
+    clear()
+    showTime()
+    clock.showModal()
+  }
+  byId('time').onclick = openClock
+  clock.onclick = e => { if (e.target===clock) clock.close() }
+  clock.onclose = () => byId('time').blur()
   window.addEventListener('blur', clear)
   document.addEventListener('visibilitychange', clear)
   window.addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || help.open) return
+    if (e.code==='KeyT' && !e.repeat && !chart.active) openClock()
+    if (clock.open) return
     if (e.code === 'KeyM' && !e.repeat) chart.open()
     if (chart.active) return
     if (e.code === 'KeyR' && !e.repeat) home()
@@ -148,7 +184,9 @@ export function controls(canvas: HTMLCanvasElement, audio: SeaAudio, initialZoom
     }
   }
   const needle = byId('needle'), dial = byId('speed'), coords = byId('coords'), region = byId('region')
+  const clockButton = byId('time')
   function show(b: Vessel, speed: number, label: string) {
+    clockButton.classList.toggle('moon',daylight.phases.z>.5)
     chart.update(b)
     needle.setAttribute('transform', 'rotate(' + b.yaw * 180/Math.PI + ' 40 40)')
     const kn = (speed * 1.944).toFixed(1)
@@ -158,5 +196,5 @@ export function controls(canvas: HTMLCanvasElement, audio: SeaAudio, initialZoom
     if (coords.textContent !== pos) coords.textContent = pos
     audio.update(speed)
   }
-  return { read, show, get zoom() { return zoom }, get paused() { return help.open || chart.active || document.hidden } }
+  return { read, show, get zoom() { return zoom }, get paused() { return help.open || chart.active || clock.open || document.hidden } }
 }

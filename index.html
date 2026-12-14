@@ -20,6 +20,9 @@
     <button aria-label="附近海图" title="附近海图 (M)" id="map" aria-haspopup="dialog">
       <svg viewBox="0 0 24 24"><path d="m2.5 5.5 6-2 7 2 6-2v15l-6 2-7-2-6 2zM8.5 3.5v15m7-13v15"/></svg>
     </button>
+    <button aria-label="海上时光" title="海上时光 (T)" id="time" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24"><g><circle cx="12" cy="12" r="4.6"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.3 1.3m11.4 11.4L19 19M5 19l1.3-1.3M17.7 6.3 19 5"/></g><path d="M19.9 14A8.4 8.4 0 0 1 10 3.8a8.5 8.5 0 1 0 9.9 10.2Z"/></svg>
+    </button>
     <button aria-label="开启海浪与动物声" title="开启海浪与动物声" id="sound" aria-pressed="false">
       <svg viewBox="0 0 24 24"><path d="M11 4 5.8 9H2.5v6h3.3l5.2 5z"/><path id="silent" d="m16 10 5 5m0-5-5 5"/><path id="playing" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>
     </button>
@@ -55,6 +58,28 @@
   </footer>
   <div id="touch-tip">拖动航行 · 双指缩放</div>
   <div id="stick" hidden><div></div></div>
+  <dialog id="clock" aria-labelledby="clock-title">
+    <form method="dialog">
+      <button class="dismiss" aria-label="关闭时光面板"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button>
+      <h2 id="clock-title">海上时光</h2>
+      <div class="hours">
+        <button type="button" data-time="dawn">
+          <svg viewBox="0 0 64 42"><circle cx="33" cy="24" r="9" fill="#fff1d0"/><path d="M0 26Q18 22 30 25T64 24V42H0Z" fill="#627fa0"/><path d="M23 28h16m-9 3h12m-17 4h8m-12-23 4 2 4-3" stroke="#ffe0bf"/></svg>晨曦
+        </button>
+        <button type="button" data-time="day">
+          <svg viewBox="0 0 64 42"><circle cx="39" cy="13" r="7" fill="#fff9dc"/><path d="M0 26Q18 22 30 25T64 24V42H0Z" fill="#0c90a7"/><path d="M0 29q7-15 14-8l8 5Z" fill="#135e60"/><path d="M26 29h9m3 3h9m-17 4h5" stroke="#c8fcfa"/></svg>正午
+        </button>
+        <button type="button" data-time="sunset">
+          <svg viewBox="0 0 64 42"><circle cx="27" cy="21" r="10" fill="#ffdf99"/><path d="M0 26Q18 22 30 25T64 24V42H0Z" fill="#6c597e"/><path d="M17 27h21m-18 3h10m-5 3h10m-14 4h7" stroke="#ffb569"/><path d="M5 18h15m18-7h14" stroke="#ffc4a7"/></svg>日落
+        </button>
+        <button type="button" data-time="night">
+          <svg viewBox="0 0 64 42"><path d="M37 5a8 8 0 1 0 9 10 8 8 0 0 1-9-10" fill="#e3f9ff"/><path d="M0 26Q18 22 30 25T64 24V42H0Z" fill="#102e59"/><path d="M31 28h11m-5 4h10m-14 4h6M15 10h3m-1.5-1.5v3m5 7h1m30-10h1" stroke="#aadffc"/></svg>月夜
+        </button>
+      </div>
+      <div class="slider"><input type="range" min="0" max="1439" id="hour" aria-label="海上时间"><output for="hour" id="clock-face"></output></div>
+      <label class="cycle"><input type="checkbox" id="cycle" checked>自动昼夜循环<span>12 分钟一天</span></label>
+    </form>
+  </dialog>
   <dialog id="chart" aria-labelledby="chart-title">
     <form method="dialog">
       <button class="dismiss" aria-label="关闭海图"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button>

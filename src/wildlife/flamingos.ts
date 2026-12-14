@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { Point } from '../archipelago.ts'
+import type { Daylight } from '../daylight.ts'
 import { clamp, lerp, randomFrom, smooth } from '../noise.ts'
 import type { Vessel } from '../sailing.ts'
 import type { Encounter, WaterDepth } from './types.ts'
@@ -109,7 +110,7 @@ export function createFlamingos(center:Point, seed:number, depth:WaterDepth): En
   const birds = batch(false), shadows = batch(true)
   let time = 0, n = 0, building = true
 
-  function pose(b:typeof flock[number]) {
+  function pose(b:typeof flock[number],sx:number,sz:number) {
     const age = time-b.flight
     const run = clamp(age,0,1.53)
     const distance = travel(age)
@@ -132,7 +133,7 @@ export function createFlamingos(center:Point, seed:number, depth:WaterDepth): En
       const c = palette.get(hex)!
       birds.pos.setXYZ(n,X,Y,Z)
       birds.color.setXYZW(n,c.r,c.g,c.b,alpha)
-      shadows.pos.setXYZ(n,X-.714*Y,-.052,Z+.524*Y)
+      shadows.pos.setXYZ(n,X-sx*Y,-.052,Z-sz*Y)
       shadows.color.setXYZW(n,.004,.026,.036,shadow)
       return n++
     }
@@ -228,7 +229,8 @@ export function createFlamingos(center:Point, seed:number, depth:WaterDepth): En
     }
   }
 
-  function update(dt:number,boat:Vessel,depth:WaterDepth) {
+  function update(dt:number,boat:Vessel,depth:WaterDepth,daylight?:Daylight) {
+    const axis = daylight?.light.axis
     time += dt
     n = 0
     let alive = false
@@ -270,7 +272,7 @@ export function createFlamingos(center:Point, seed:number, depth:WaterDepth): En
       }
       const low = smooth(-.21,.74,cos(time*b.period+b.phase))*smooth(-.92,-1.68,time-b.flight)
       b.forage = lerp(b.forage,low,1-Math.exp(-dt*12))
-      pose(b)
+      pose(b,axis ? axis.x/axis.y : .714,axis ? axis.z/axis.y : -.524)
       if(time-b.flight<8.19) alive = true
     }
     if(building) {

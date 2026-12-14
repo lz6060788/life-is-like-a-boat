@@ -3,14 +3,15 @@ import { DirectionalLight, PerspectiveCamera, Vector3 } from 'three'
 // The depth pass sees a shallow compressed sea floor, dunes, trees and towers.
 // Project the visible slice of that volume into the sun's coordinate system.
 const heights = [-6, 15]
-const lightAxis = new Vector3(45, 63, -33).normalize()
-const right = new Vector3().crossVectors(new Vector3(0, 1, 0), lightAxis).normalize()
-const up = new Vector3().crossVectors(lightAxis, right)
+const noon = new Vector3(45, 63, -33).normalize()
+const right = new Vector3(), up = new Vector3()
 const corner = new Vector3()
 const ray = new Vector3()
 
-export function fitSun(sun: DirectionalLight, camera: PerspectiveCamera) {
+export function fitSun(sun: DirectionalLight, camera: PerspectiveCamera, lightAxis = noon) {
   camera.updateMatrixWorld()
+  right.crossVectors(sun.up,lightAxis).normalize()
+  up.crossVectors(lightAxis,right)
   let left = Infinity, bottom = Infinity, back = Infinity
   let top = -Infinity, east = -Infinity, front = -Infinity
   let reach = 0

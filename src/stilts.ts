@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { lanterns } from './lanterns.ts'
 
 // Decks and the connecting walkways share a waterline layout with the collision hulls.
 const decks = [
@@ -31,18 +32,23 @@ const tau = Math.PI * 2
 
 export function createStilts(): THREE.Group {
   const vertices: number[] = [], colors: number[] = []
+  const lights = lanterns(glass)
   const tint = new THREE.Color()
   const pose = new THREE.Matrix4()
   const position = new THREE.Vector3()
-  function vertex(p: Vec) {
+  function light(x: number, y: number, z: number, r: number, power: number, pool = false) {
+    lights.light(position.set(x,y,z).applyMatrix4(pose),r,power,pool)
+  }
+  function vertex(p: Vec, target: number[]) {
     position.set(p[0],p[1],p[2]).applyMatrix4(pose)
-    vertices.push(position.x, position.y, position.z)
-    colors.push(tint.r, tint.g, tint.b)
+    target.push(position.x, position.y, position.z)
+    if (target===vertices) colors.push(tint.r, tint.g, tint.b)
   }
   function face(color: number, a: Vec, b: Vec, c: Vec, d?: Vec) {
     tint.setHex(color)
-    vertex(a); vertex(b); vertex(c)
-    if (d) { vertex(a); vertex(c); vertex(d) }
+    const target = color===glass ? lights.panes : vertices
+    vertex(a,target); vertex(b,target); vertex(c,target)
+    if (d) { vertex(a,target); vertex(c,target); vertex(d,target) }
   }
   function box(x: number, y: number, z: number, w: number, h: number, d: number, color: number) {
     const left = x - w / 2, right = x + w / 2, front = z + d / 2, back = z - d / 2
@@ -81,6 +87,13 @@ export function createStilts(): THREE.Group {
     rod([x,top,z], [x,top+.022,z], .095, 0xe7b27e)
     if (top > 1.1) rod([x,top-.18,z], [x,top-.095,z], .108, cord)
   }
+  function pierLamp(x: number, z: number, top: number) {
+    rod([x,top+.02,z],[x,top+.08,z],.149,beam)
+    rod([x,top+.08,z],[x,top+.38,z],.116,glass,.128,8)
+    rod([x,top+.38,z],[x,top+.48,z],.168,beam,.059,8)
+    light(x,top+.23,z,1.28,.61)
+    light(x,.85,z,1.38,.28,true)
+  }
   for (const { x, z, w, d } of [...decks, ...bridges]) {
     const longWay = d > w
     const length = longWay ? d : w
@@ -96,12 +109,16 @@ export function createStilts(): THREE.Group {
       if (longWay) box(px,.62,z,.175,.218,d-.06,beam)
       else box(x,.62,z+side*(d/2-.17),w-.06,.218,.18,beam)
       if (w < 2) {
-        if (d>2) post(px,z+d/2-.12,1.22)
+        if (d>2) {
+          post(px,z+d/2-.12,1.22)
+          pierLamp(px,z+d/2-.12,1.22)
+        }
         continue
       }
       for (const sign of [-1, 1]) {
         const pz = z + sign * (d/2-.14)
         post(px,pz,sign > 0 ? 1.24 : 1)
+        if (sign>0 && Math.abs(px)>7) pierLamp(px,pz,1.24)
         rod([px,-.18,pz],[px-side*.88,.63,pz],.074,timber)
       }
       post(px,z,.68)
@@ -149,6 +166,10 @@ export function createStilts(): THREE.Group {
     box(doorX,2.15,front+.13,.49,.04,.045,cream)
     box(doorX+.26,1.55,front+.13,.067,.065,.096,0xfcd85e)
     windowPane(end*.4,front,false,shutters)
+    light(doorX,2.15,front+.15,1.15,.25)
+    light(end*.4,2.04,front+.1,1.49,.37)
+    light(doorX,.85,front+.26,1.39,.15,true)
+    light(end*.4,.85,front+.28,1.57,.21,true)
   }
 
   function gable(w: number, d: number, peak: number, tiles: number[], paint: number) {
@@ -264,5 +285,8 @@ export function createStilts(): THREE.Group {
   mesh.castShadow = mesh.receiveShadow = true
   const group = new THREE.Group()
   group.add(mesh)
+  const illuminate = lights.install(group)
+  group.userData.update = (_time: number, night = 0) => illuminate(night)
+  group.userData.update(0)
   return group
 }

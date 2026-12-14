@@ -12,6 +12,7 @@ uniform vec3 eye;
 uniform vec2 planes;
 uniform vec2 pixels;
 uniform vec4 hull;
+uniform vec3 phases; // dawn, sunset, moonlight
 varying vec2 vUv;
 
 float saturate01(float x){ return clamp(x, 0., 1.); }
@@ -45,6 +46,8 @@ vec3 swimmers(vec3 background, vec3 ray, float limit, inout float surface) {
   // An exposed back hides the waves and wash behind it.
   surface *= 1. - texel.a * (1. - smoothstep(-.10,.06,d));
   vec3 skin = linearToOutputTexel(texel / max(texel.a,.001)).rgb;
+  skin *= mix(vec3(1.),vec3(.90,.77,.75),phases.y);
+  skin *= mix(vec3(1.),vec3(.50,.65,.86),phases.z);
   float wet = smoothstep(-.06,.34,d);
   vec3 tint = skin * vec3(.61,.94,1.03) + vec3(.005,.04,.07);
   tint = mix(tint, background * vec3(.28,.46,.58), smoothstep(.95,4.8,d));
@@ -54,6 +57,10 @@ vec3 swimmers(vec3 background, vec3 ray, float limit, inout float surface) {
 
 vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   float t = clock;
+  float dawn = phases.x, dusk = phases.y, night = phases.z;
+  float warm = dawn + dusk;
+  vec3 foamLight = mix(vec3(.958,1.,.984),vec3(1.,.78,.61),warm);
+  foamLight = mix(foamLight,vec3(.38,.69,.88),night);
   vec2 flow = vec2(t * .019, t * .014);
   float shelf = seaNoise(p * .006);
   float lake = seaNoise(p * .021 + flow * .08);
@@ -75,6 +82,10 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   vec3 coast = mix(vec3(.46,.79,.78), vec3(.136,.637,.691), bay);
   vec3 offshore = mix(vec3(.056,.253,.426), vec3(.087,.403,.536), .20 + shelf * .73);
   vec3 sea = mix(coast, offshore, drop);
+  vec3 sunrise = mix(vec3(.42,.76,.78),vec3(.22,.365,.55),drop);
+  vec3 sunset = mix(vec3(.30,.54,.58),vec3(.215,.20,.37),drop);
+  vec3 moonlit = mix(vec3(.054,.343,.45),vec3(.021,.080,.188),drop);
+  sea = mix(mix(mix(sea,sunrise,dawn),sunset,dusk),moonlit,night);
   sea += vec3(.024,.074,.073) * (lake - .47) + vec3(.016,.022,.027) * (shelf - .5);
   // Light filaments on the sandy floor, drifting independently of the surface.
   vec2 seabed = p + ray.xz * min(d, 6.) * .58;
@@ -87,7 +98,7 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   float openWater = smoothstep(3.4, 7.65, d);
   float absorption = mix(1. - .94 * exp(-.57 * d), 1., openWater);
   vec3 result = mix(filtered, sea, absorption);
-  float shade = 1. - smoothstep(.10,.89,bed.g);
+  float shade = 1. - smoothstep(.10,.89,bed.g*(1.+.47*warm+1.56*night));
   result *= 1. - (1. - openWater) * bay * .48 * shade;
   result += (1. - openWater) * smoothstep(1.8,3.5,d) * shade * vec3(.01,.043,.056);
   result += .022 * vec3(.76,1.,1.) * caustic * bay * (1. - openWater);
@@ -97,19 +108,34 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   moving *= surface;
   float fresnel = pow(1. + normalize(ray).y, 3.);
   result += moving * (vec3(.48,.76,.97) * fresnel * .39 +
-    (normal.y * .029 + normal.x * .015 + longwave.y * .025) * mix(.6,1.,drop));
+    (normal.y * .029 + normal.x * .015 + longwave.y * .025) * mix(.6,1.,drop)) * (1.-.48*night);
   // Small wind streaks only appear when two deep-water swells meet.
   float wind = seaNoise(p * vec2(.014,.045) + flow * .69);
   float spindrift = smoothstep(.61,.84,wind) * smoothstep(.46,.79,curl.y) *
     smoothstep(.15,.84,longwave.y + .23*wave.y);
-  result += surface * openWater * spindrift * (.15 + .38 * max(0., fine.y));
+  result += surface * openWater * spindrift * (.15 + .38 * max(0., fine.y)) * (1.-.58*night);
 
   // Broken sun path, strongest on the windward faces of short waves.
   vec3 n = normalize(vec3(normal.x * .25, 1., normal.y * .25));
-  vec3 halfVector = normalize(normalize(vec3(.46, .76, -.49)) - normalize(ray));
+  // Project the low sky onto the swell. Grazing light spreads vertically
+  // while small moving facets break up the coloured path on the water.
+  vec3 reflection = mix(vec3(.46,.76,-.49),vec3(.29,.59,-.77),dawn);
+  reflection = mix(reflection,vec3(-.285,.58,-.77),dusk);
+  reflection = mix(reflection,vec3(.245,.67,-.72),night);
+  vec3 halfVector = normalize(normalize(reflection) - normalize(ray));
   float highlight = max(0., dot(n, halfVector));
   float glint = pow(highlight, 967.) + .45 * pow(highlight, 1750.);
-  result += vec3(1.,.979,.90) * moving * (.046 * pow(highlight, 35.) + glint * .67) * (.09 + 1.15 * lake);
+  float path = reflection.x-normalize(ray).x;
+  float haze = exp(-5.8*path*path)*(.39+.61*vUv.y);
+  float band = exp(-28.*path*path + .25*curl.x);
+  vec3 sky = mix(vec3(.47,.225,.19),vec3(.64,.214,.068),dusk);
+  float skyWash = moving * (.34+.66*drop) * (.72+.42*lake+.15*normal.y);
+  result += skyWash * mix(warm*sky*haze,vec3(.064,.136,.25)*band,night);
+  vec3 light = mix(vec3(1.,.979,.90),vec3(1.,.705,.43),warm);
+  light = mix(light,vec3(.62,.86,1.),night);
+  float shine = mix(.67,1.1,warm)*(1.-.39*night);
+  result += light * moving * ((.046+.22*warm+.075*night)*pow(highlight, 35.)
+    + glint*shine) * (.09 + 1.15*lake);
 
   // Two independent surf fronts with uneven, dissolving edges.
   float grains = seaNoise(p * .18 - flow * 1.22);
@@ -123,7 +149,7 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   line *= smoothstep(0.,.18, cycle) * (1. - smoothstep(.64,1.,cycle));
   float foam = edge * (.27 + .45 * grains) + line * .72 + .14 * exp(-crest * 7.) * grains;
   foam += .13 * (1. - smoothstep(.0,.36,rim)) * (grains + caustic);
-  result = mix(result, vec3(.958,1.,.984), saturate01(foam));
+  result = mix(result, foamLight, saturate01(foam));
   // Contact shade at the actual waterline follows the yaw of the boat.
   vec2 local = mat2(hull.w,hull.z,-hull.z,hull.w) * (p - hull.xy);
   float ellipse = length(local / vec2(.96, 2.43));
@@ -132,9 +158,9 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   float lap = abs(gunwale - .06 - .08 * sin(local.y*3.9+t*3.) + .07 * curl.y);
   float cap = 1. - smoothstep(.91,1.06,abs(along));
   result *= 1. - .43 * (1. - smoothstep(.58,1.26,ellipse));
-  result += (1. - smoothstep(.0,.10,lap)) * grains * cap * .83;
+  result += foamLight * (1. - smoothstep(.0,.10,lap)) * grains * cap * .83;
   float wake = 1. - texture2D(sceneColor, vUv).a;
-  result = mix(result, vec3(.89,1.,.99), wake * surface);
+  result = mix(result, foamLight*vec3(.93,1.,1.), wake * surface);
   return result;
 }
 

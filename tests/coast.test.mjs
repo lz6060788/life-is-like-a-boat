@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DirectionalLight, PerspectiveCamera, Vector3 } from 'three'
 import { fitSun } from '../src/sun.ts'
+import { Daylight, times } from '../src/daylight.ts'
 import { placesAt } from '../src/places.ts'
 import { launch, sail } from '../src/sailing.ts'
 
@@ -21,13 +22,13 @@ test('no visible seabed reaches the four square boundaries of a tile', () => {
   }
 })
 
-function setupCamera(sun, x, z, aspect, zoom) {
+function setupCamera(sun, x, z, aspect, zoom, axis) {
   const camera = new PerspectiveCamera(29, aspect, 1, 1000)
   const distance = Math.max(57.6, Math.min(105, 89/aspect))*zoom / (2*Math.tan(29*Math.PI/360))
   const pitch = zoom < .5 ? .72 : zoom > 1 ? .98 : .859
   camera.position.set(x, Math.sin(pitch)*distance, z+Math.cos(pitch)*distance)
   camera.lookAt(x,0,z)
-  const range = fitSun(sun,camera)
+  const range = fitSun(sun,camera,axis)
   sun.updateMatrixWorld()
   sun.target.updateMatrixWorld()
   sun.shadow.updateMatrices(sun)
@@ -36,10 +37,17 @@ function setupCamera(sun, x, z, aspect, zoom) {
 
 test('shadows cover the viewport, from reef floor to tower, while moving and zooming', () => {
   const sun = new DirectionalLight()
+  for (const moment of Object.keys(times)) {
+    const {axis} = new Daylight(moment).light
+    checkCoverage(sun,axis)
+  }
+})
+
+function checkCoverage(sun,axis) {
   for (const aspect of [390/844, 1319/1025, 16/9, 21/9]) {
     for (const zoom of [.29,1,1.68]) {
       for (const [x,z] of [[0,3.6],[-42,4],[68,14],[-730.6,1103.8]]) {
-        const { camera, range } = setupCamera(sun,x,z,aspect,zoom)
+        const { camera, range } = setupCamera(sun,x,z,aspect,zoom,axis)
         for (const u of [-1,1]) for (const v of [-1,1]) {
           const ray = new Vector3(u,v,.5).unproject(camera).sub(camera.position)
           for (const y of [-5,0,12]) {
@@ -52,7 +60,7 @@ test('shadows cover the viewport, from reef floor to tower, while moving and zoo
       }
     }
   }
-})
+}
 
 test('a camera pan moves a fixed point by whole shadow texels', () => {
   const sun = new DirectionalLight()

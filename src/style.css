@@ -12,10 +12,31 @@ header{gap:14px}
 h1,h2{font-family:"Songti SC",STSong,SimSun,serif;letter-spacing:.16em;font-size:21px;font-weight:600;line-height:1.25;margin:0}
 #coords{font:11px/1.2 Georgia,serif;font-variant-numeric:tabular-nums;letter-spacing:.115em;opacity:.86;margin-top:7px}
 nav{gap:11px;pointer-events:auto}
+nav button{background-color:#0c476955}
 button{display:grid;place-items:center;cursor:pointer;color:inherit;font:inherit;background:#15577638;border:1px solid #edfcff66;border-radius:100%;width:39px;height:39px;padding:0;transition:background .25s;backdrop-filter:blur(8px)}
 button:hover,button:focus-visible{background:#cbe5ef42}
 button svg,footer svg{fill:none;stroke:currentColor;stroke-width:1.75;width:20px;stroke-linejoin:round;stroke-linecap:round}
 #sound[aria-pressed=true] #silent,#sound[aria-pressed=false] #playing{display:none}
+#time.moon g,#time:not(.moon) svg>path{display:none}
+#clock{inset:max(76px,calc(var(--pad) + 52px)) var(--pad) auto auto;margin:0;padding:0;width:min(365px,calc(100vw - 2 * var(--pad)));max-height:90dvh}
+#clock form{padding:24px}
+#clock::backdrop{background:transparent}
+#clock h2{font-size:18px}
+#clock .dismiss{right:12px;top:14px}
+.hours{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:20px 0}
+.hours button{width:100%;height:auto;border-radius:10px;overflow:hidden;border-color:#caebff45;padding-bottom:6px;gap:6px;font-size:13px;letter-spacing:.06em}
+.hours button:hover,.hours button[aria-pressed=true]{border-color:#ffde9b;color:#ffde9b;background:#fec47713}
+.hours svg{width:100%;stroke:none;stroke-width:1.4;background:linear-gradient(#9f99cf,#ffa989 60%)}
+[data-time=day] svg{background:linear-gradient(#468ec7,#91e6ef 60%)}
+[data-time=sunset] svg{background:linear-gradient(#984d85,#ff875a 60%)}
+[data-time=night] svg{background:linear-gradient(#101d48,#36539b 60%)}
+.slider,.cycle{display:flex;gap:12px;align-items:center;font-size:13px}
+.slider input{flex:1;min-width:0;margin:0;accent-color:#ffda9b;cursor:ew-resize}
+.slider output{font:17px Georgia,serif;font-variant-numeric:tabular-nums;color:#ffe6b3}
+.cycle{cursor:pointer;border-top:1px solid #ffffff21;padding-top:15px;margin-top:18px;gap:9px}
+.cycle span{margin-left:auto;color:#bbdadd;font-size:12px}
+.cycle input{accent-color:#ffdb9d;width:16px;height:16px;margin:0;cursor:pointer}
+@media(max-width:670px),(max-height:430px){#clock{inset:auto var(--pad) var(--pad) auto}#clock form{padding:20px}}
 aside{bottom:max(20px,calc(var(--pad) - 4px));gap:10px;left:calc(var(--pad) - 6px)}
 aside svg{width:78px}
 .speed{font:italic 17px Georgia,serif;letter-spacing:.02em}
@@ -70,5 +91,6 @@ dialog:has(#routes:not([hidden])){width:min(495px,94vw);max-height:94dvh}
   aside{gap:1px;bottom:14px}aside svg{width:64px}#speed{font-size:26px}
 }
 @media(max-height:520px){:root{--pad:14px}aside svg{width:58px}aside{bottom:6px}#touch-tip{bottom:22px}}
-@media(max-width:365px){.mark{display:none}#touch-tip{font-size:11px}.legend{font-size:11px}}
+@media(max-width:382px){.mark{display:none}#touch-tip{font-size:11px}.legend{font-size:11px}}
+@media(max-width:332px){nav{gap:3px}nav button{width:31px;height:31px}h1{letter-spacing:.06em}}
 @media(max-height:640px) and (orientation:landscape){#chart{width:min(95vw, max(312px,90vh));padding:16px}#plot{margin:14px 0 4px}}

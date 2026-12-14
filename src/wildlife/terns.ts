@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { Daylight } from '../daylight.ts'
 import type { Point } from '../archipelago.ts'
 import { clamp, lerp, randomFrom, smooth } from '../noise.ts'
 import type { Vessel } from '../sailing.ts'
@@ -221,7 +222,9 @@ export function createTerns(center: Point, seed: number, onDive: (x:number,z:num
   const birds = batch(false), shadows = batch(true)
   const splash = splashes(effects,rand)
   let time = 0, scared = false
-  function update(dt:number, boat:Vessel, depth:WaterDepth) {
+  function update(dt:number, boat:Vessel, depth:WaterDepth, daylight?:Daylight) {
+    const axis = daylight?.light.axis
+    const sx = axis ? axis.x/axis.y : .714, sz = axis ? axis.z/axis.y : -.524
     const previous = time
     time += dt
     // React slightly ahead of the bow when a fast boat enters the feeding area.
@@ -273,7 +276,7 @@ export function createTerns(center: Point, seed: number, onDive: (x:number,z:num
         const wy = p.y+b.scale*(x*sp+up*cp)
         birds.pos.setXYZ(k,wx,wy,wz)
         birds.color.setXYZW(k,v.color.r,v.color.g,v.color.b,alpha)
-        shadows.pos.setXYZ(k,wx-.714*wy,-.055,wz+.524*wy)
+        shadows.pos.setXYZ(k,wx-sx*wy,-.055,wz-sz*wy)
         shadows.color.setXYZW(k,.003,.016,.036,occlusion)
       }
     }

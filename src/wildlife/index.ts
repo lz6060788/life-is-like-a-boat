@@ -3,6 +3,7 @@ import { createDolphins } from '../dolphins.ts'
 import { randomFrom } from '../noise.ts'
 import type { Place } from '../places.ts'
 import type { Vessel } from '../sailing.ts'
+import type { Daylight } from '../daylight.ts'
 import { createChase } from './chase.ts'
 import { createFeeding } from './feeding.ts'
 import { createFlamingos } from './flamingos.ts'
@@ -70,7 +71,8 @@ export function createWildlife(scene: THREE.Scene, places: Place[], preview?: Pr
   const swimmers = new THREE.Scene()
   const sun = new THREE.DirectionalLight(0xfff4de,2.67)
   sun.position.set(45,63,-33)
-  swimmers.add(sun, new THREE.HemisphereLight(0xd6e4fa,0xacafc8,1.55))
+  const sky = new THREE.HemisphereLight(0xd6e4fa,0xacafc8,1.55)
+  swimmers.add(sun,sky)
   const active = new Map<Species,Encounter>()
   // A resident school can coexist with a passing visitor. It does not consume
   // the random encounter slot or reset any of its timers.
@@ -286,7 +288,8 @@ export function createWildlife(scene: THREE.Scene, places: Place[], preview?: Pr
     }
   }
 
-  function update(dt: number, boat: Vessel) {
+  function update(dt: number, boat: Vessel, daylight?: Daylight) {
+    daylight?.illuminate(sun,sky)
     if (dt <= 0) return
     t += dt
     if (t >= check && t >= quiet) {
@@ -296,7 +299,7 @@ export function createWildlife(scene: THREE.Scene, places: Place[], preview?: Pr
       if (!active.size || (active.size===1 && active.has('shoal'))) schedule(boat)
     }
     for (const [name,event] of active) {
-      if (event.update(dt,boat,depth)) continue
+      if (event.update(dt,boat,depth,daylight)) continue
       if (name !== 'shoal') quiet = t + 5 + random()*6
       remove(name,event)
     }

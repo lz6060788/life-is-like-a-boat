@@ -207,11 +207,11 @@ export function createWorld(scene: THREE.Scene) {
     }
   }
 
-  function animate(t: number) {
+  function animate(t: number, night: number) {
     for (const { root, island, work } of loaded.values()) {
       if (work) continue
       const time = island.landmark ? t + island.seed % 117 : t
-      for (const part of root.children) part.userData.update?.(time)
+      for (const part of root.children) part.userData.update?.(time,night)
     }
   }
   return { stream, near, habitat, animate }

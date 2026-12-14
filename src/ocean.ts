@@ -59,6 +59,7 @@ export function createOcean(renderer: THREE.WebGLRenderer, camera: THREE.Perspec
     sceneColor: { value: target.texture }, sceneDepth: { value: target.depthTexture },
     animalColor: { value: animals.texture }, animalDepth: { value: animals.depthTexture },
     hasAnimals: { value: false },
+    phases: { value: new THREE.Vector3() },
     surfaceTex: { value: map }, clock: { value: 0 }, eye: { value: camera.position },
     rayMatrix: { value: new THREE.Matrix4() },
     planes: { value: new THREE.Vector2() }, pixels: { value: new THREE.Vector2() },
@@ -85,7 +86,7 @@ export function createOcean(renderer: THREE.WebGLRenderer, camera: THREE.Perspec
       target.setSize(size.x, size.y)
       animals.setSize(size.x, size.y)
     },
-    render(scene: THREE.Scene, t: number, boat: THREE.Object3D, swimmers: THREE.Scene | null) {
+    render(scene: THREE.Scene, t: number, boat: THREE.Object3D, swimmers: THREE.Scene | null, phases: THREE.Vector3) {
       renderer.setRenderTarget(target)
       renderer.render(scene, camera)
       uniforms.hasAnimals.value = swimmers !== null
@@ -97,6 +98,7 @@ export function createOcean(renderer: THREE.WebGLRenderer, camera: THREE.Perspec
       }
       renderer.setRenderTarget(null)
       uniforms.clock.value = t
+      uniforms.phases.value.copy(phases)
       uniforms.planes.value.set(camera.near, camera.far)
       uniforms.rayMatrix.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
       const a = boat.rotation.y

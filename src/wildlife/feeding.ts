@@ -2,6 +2,7 @@ import type { Point } from '../archipelago.ts'
 import { clamp, randomFrom, smooth } from '../noise.ts'
 import type { Vessel } from '../sailing.ts'
 import { fishBatch } from './shoal.ts'
+import type { Daylight } from '../daylight.ts'
 import { createTerns } from './terns.ts'
 import type { Encounter, WaterDepth, WildlifeSound } from './types.ts'
 
@@ -42,7 +43,7 @@ export function createFeeding(center: Point, seed: number, depth: WaterDepth, so
 
   const birds = createTerns(center,seed,burst)
   birds.body.add(batch.mesh)
-  function update(dt: number, boat: Vessel, depth: WaterDepth) {
+  function update(dt: number, boat: Vessel, depth: WaterDepth, daylight?:Daylight) {
     t += dt
     const bx = boat.x-center.x, bz = boat.z-center.z
     // A fast bow throws the school to port and starboard before reaching it.
@@ -58,7 +59,7 @@ export function createFeeding(center: Point, seed: number, depth: WaterDepth, so
         f.alarm = .83
       }
     }
-    const present = birds.update(dt,boat,depth)
+    const present = birds.update(dt,boat,depth,daylight)
     if (t>=nextCall && t<leave) {
       sound?.('tern',center.x+cos(t)*7,center.z+sin(t)*7)
       nextCall = t+5+rand()*3

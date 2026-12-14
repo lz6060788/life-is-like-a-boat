@@ -9,6 +9,7 @@ import { launch, sail } from './sailing'
 import { controls } from './controls'
 import { SeaAudio } from './audio'
 import { fitSun } from './sun'
+import { Daylight } from './daylight'
 import { regionAt } from './places'
 import { clamp, lerp, smooth } from './noise'
 
@@ -29,7 +30,10 @@ const sun = new THREE.DirectionalLight(0xfff4de, 2.67)
 sun.castShadow = true
 const mobile = matchMedia('(pointer: coarse)').matches
 sun.shadow.mapSize.setScalar(mobile ? 1536 : 3072)
-worldScene.add(sun, sun.target, new THREE.HemisphereLight(0xd6e4fa,0xacafc8,1.55))
+const sky = new THREE.HemisphereLight()
+worldScene.add(sun, sun.target, sky)
+const query = new URLSearchParams(location.search)
+const daylight = new Daylight(query.get('time'))
 
 const boat = createBoat()
 boat.root.scale.setScalar(1.16)
@@ -38,13 +42,13 @@ const wake = createWake(ocean.map)
 worldScene.add(boat.root, wake.mesh)
 const world = createWorld(worldScene)
 let b = launch()
-const preview = previewAt(b,new URLSearchParams(location.search).get('encounter'))
+const preview = previewAt(b,query.get('encounter'))
 const audio = new SeaAudio()
 const wildlife = createWildlife(worldScene,world.habitat,preview,undefined,
   (cue,x,z) => audio.cue(cue,x-b.x,z-b.z))
 let zoom = routeZoom(preview)
 let focusX = preview ? b.x : 0, focusZ = preview ? b.z : 3.6, sailing = !!preview, refresh = true
-const ui = controls(canvas, audio, zoom, name => {
+const ui = controls(canvas, audio, zoom, daylight, () => { refresh = true }, name => {
   b = launch()
   const route = previewAt(b,name ?? null)
   sailing = !!route
@@ -76,6 +80,8 @@ function loop(now: number) {
   last = now
   if (!dt && !refresh) return
   time += dt
+  daylight.advance(dt)
+  daylight.illuminate(sun,sky)
   const input = ui.read(b.yaw)
   if (input.thrust || input.turn) sailing = true
   sail(b, input, world.near, dt)
@@ -85,7 +91,7 @@ function loop(now: number) {
   boat.root.position.set(b.x, .038 + Math.sin(time*2.51)*.043 + Math.cos(time*1.45)*.023, b.z)
   boat.root.rotation.set(.019*Math.sin(time*2.23) + .005*forwardSpeed,-b.yaw,
     .031*Math.cos(time*1.83) - lean * .14, 'YXZ')
-  boat.animate(time, speed, b.spin * .6)
+  boat.animate(time, speed, b.spin * .6, daylight.phases.z)
   wake.update(b,time)
 
   zoom = lerp(zoom,ui.zoom,1-Math.exp(-dt*6.5))
@@ -102,12 +108,12 @@ function loop(now: number) {
   camera.far = distance * 2.4 + 40
   camera.updateProjectionMatrix()
 
-  const reach = fitSun(sun, camera)
+  const reach = fitSun(sun, camera, daylight.light.axis)
   world.stream({ x: focusX, z: focusZ },reach,refresh)
-  world.animate(time)
-  wildlife.update(dt,b)
+  world.animate(time,daylight.phases.z)
+  wildlife.update(dt,b,daylight)
   ui.show(b, speed, regionAt(b.x, b.z, world.near))
-  ocean.render(worldScene,time,boat.root,wildlife.swimmers)
+  ocean.render(worldScene,time,boat.root,wildlife.swimmers,daylight.phases)
   if (refresh) {
     refresh = false
     loading.style.opacity = '0'

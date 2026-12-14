@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { randomFrom } from './noise.ts'
+import { lanterns } from './lanterns.ts'
 
 const p = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 const up = p(0, 1, 0)
@@ -11,6 +12,7 @@ export function createLighthouse(): THREE.Group {
   const rand = randomFrom(7391)
   const iron = 0x283b45, slate = 0x485458, white = 0xfff5de, red = 0xe24a36
   const brass = 0xf3ad4e, glass = 0x245265, trim = 0xf2dfb3
+  const lights = lanterns(glass)
   const positions: number[] = [], colors: number[] = []
   const color = new THREE.Color()
 
@@ -26,9 +28,10 @@ export function createLighthouse(): THREE.Group {
   function add(geo: THREE.BufferGeometry, center: THREE.Vector3, tint: number, scale = 1) {
     const pos = geo.getAttribute('position')
     const index = geo.index
+    const target = tint===glass ? lights.panes : positions
     for (let i = 0; i < (index?.count ?? pos.count); i++) {
       const k = index ? index.getX(i) : i
-      positions.push(center.x + scale*pos.getX(k), center.y + scale*pos.getY(k), center.z + scale*pos.getZ(k))
+      target.push(center.x + scale*pos.getX(k), center.y + scale*pos.getY(k), center.z + scale*pos.getZ(k))
     }
     paint(tint)
   }
@@ -107,6 +110,7 @@ export function createLighthouse(): THREE.Group {
     const w = width(y)
     block(polar(a,w,y),.34,.55,.088,slate,a)
     block(polar(a,w+.051,y),.235,.44,.045,glass,a)
+    lights.light(polar(a,w+.1,y),.91,.27)
     block(polar(a,w+.078,y-.25),.4,.055,.14,trim,a)
   }
 
@@ -135,6 +139,7 @@ export function createLighthouse(): THREE.Group {
     face(p(gable,2.68,.56),p(gable,2.68,-.92),p(gable,3.22,-.18),white)
     add(new THREE.BoxGeometry(2.06,.105,1.14).rotateX(.588*s),p(1.63,2.95,-.18+s*.466),0xb94732)
     block(p(x,2.2,.58),.38,.47,.045,glass)
+    lights.light(p(x,2.2,.63),1.18,.39)
     for (const sign of [-1,1]) block(p(x+sign*.245,2.2,.59),.11,.5,.051,0x428d77)
   }
   block(p(1.63,2.075,.59),.36,.88,.07,0x317064)
@@ -172,8 +177,9 @@ export function createLighthouse(): THREE.Group {
 
   // Amber Fresnel lens behind blue glass. Only the lit sector rotates.
   const bearing = { value: new THREE.Vector2() }
+  const brightness = { value:0 }
   const lantern = new THREE.Mesh(new THREE.CylinderGeometry(.776,.776,.9,8),new THREE.ShaderMaterial({
-    uniforms:{ bearing },
+    uniforms:{ bearing,brightness },
     vertexShader:`
       varying vec3 local;
       void main(){
@@ -183,17 +189,54 @@ export function createLighthouse(): THREE.Group {
     fragmentShader:`
       varying vec3 local;
       uniform vec2 bearing;
+      uniform float brightness;
       void main(){
         float arc = abs(dot(normalize(local.xz), bearing));
         float band = 1.-smoothstep(.19,.45,abs(local.y));
         float flash = pow(arc,9.)*band;
         vec3 tint = mix(vec3(.036,.115,.14),vec3(1.,.54,.094),.38*band+flash);
+        tint += vec3(.57,.26,.044)*brightness*(.36+.64*band);
         gl_FragColor = vec4(mix(tint,vec3(1.,.98,.72),flash),1.);
       }`,
   }))
   lantern.position.set(cx,9.075,cz)
   root.add(lantern)
-  root.userData.update = (time: number) => bearing.value.set(Math.sin(time*.83),Math.cos(time*.83))
+  lights.light(lantern.position,3.28,.79)
+  lights.light(p(cx,8.19,cz),1.74,.43,true)
+  const illuminate = lights.install(root)
+
+  // Two soft, opposed fans in the mist rotate with the lamp's brightest panes.
+  const rays = new THREE.Mesh(new THREE.PlaneGeometry(5,30).rotateX(-Math.PI/2),new THREE.ShaderMaterial({
+    uniforms:{ brightness },
+    transparent:true, depthWrite:false,
+    blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneFactor,
+    blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor,
+    vertexShader:`
+      varying vec2 offset;
+      void main(){
+        offset = position.xz;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+      }`,
+    fragmentShader:`
+      uniform float brightness;
+      varying vec2 offset;
+      void main(){
+        float dist = abs(offset.y);
+        float side = offset.x / (.27+.15*dist);
+        float beam = exp(-3.*side*side) * smoothstep(.64,.96,dist) * (1.-smoothstep(1.,15.,dist));
+        gl_FragColor = vec4(vec3(.34,.19,.061)*beam*brightness,0.);
+      }`,
+  }))
+  rays.position.copy(lantern.position)
+  root.add(rays)
+  root.userData.update = (time: number, night = 0) => {
+    const angle = time*.83
+    bearing.value.set(Math.sin(angle),Math.cos(angle))
+    illuminate(night)
+    brightness.value = THREE.MathUtils.smoothstep(night,0,.92)
+    rays.visible = brightness.value>0
+    rays.rotation.y = angle
+  }
   root.userData.update(0)
   return root
 }
