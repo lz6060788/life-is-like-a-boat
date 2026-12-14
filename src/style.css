@@ -13,6 +13,8 @@ h1,h2{font-family:"Songti SC",STSong,SimSun,serif;letter-spacing:.16em;font-size
 #coords{font:11px/1.2 Georgia,serif;font-variant-numeric:tabular-nums;letter-spacing:.115em;opacity:.96;margin-top:7px;text-shadow:0 0 2px #062131}
 nav{gap:11px;pointer-events:auto}
 nav button{background-color:#0c476955}
+nav:has(#time.moon) button{background-color:#09223c91}
+nav:has(#time.moon) button:is(:hover,:focus-visible){background-color:#225274bd}
 button{display:grid;place-items:center;cursor:pointer;color:inherit;font:inherit;background:#15577638;border:1px solid #edfcff66;border-radius:100%;width:39px;height:39px;padding:0;transition:background .25s;backdrop-filter:blur(8px)}
 button:hover,button:focus-visible{background:#cbe5ef42}
 button svg,footer svg{fill:none;stroke:currentColor;stroke-width:1.75;width:20px;stroke-linejoin:round;stroke-linecap:round}

@@ -80,7 +80,7 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   float dawn = phases.x, dusk = phases.y, night = phases.z;
   float warm = dawn + dusk;
   vec3 foamLight = mix(vec3(.958,1.,.984),vec3(1.,.78,.61),warm);
-  foamLight = mix(foamLight,vec3(.38,.69,.88),night);
+  foamLight = mix(foamLight,vec3(.45,.68,.78),night);
   vec2 flow = vec2(t * .019, t * .014);
   float shelf = seaNoise(p * .006);
   float lake = seaNoise(p * .021 + flow * .08);
@@ -107,7 +107,9 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   // warm sky, so the colour across the shelf remains continuous.
   vec3 sunset = mix(mix(vec3(.39,.64,.64),vec3(.15,.46,.51),bay),
                     vec3(.085,.235,.346),drop);
-  vec3 moonlit = mix(vec3(.054,.343,.45),vec3(.021,.080,.188),drop);
+  // Keep the shelf translucent and greener than the moon's silver path.
+  vec3 tidal = mix(vec3(.17,.434,.47),vec3(.028,.283,.337),bay);
+  vec3 moonlit = mix(tidal,vec3(.020,.095,.178),drop);
   sea = mix(sea,sunrise,dawn)*(1.-dusk-night) + sunset*dusk + moonlit*night;
   sea += vec3(.024,.074,.073) * (lake - .47) + vec3(.016,.022,.027) * (shelf - .5);
   // Light filaments on the sandy floor, drifting independently of the surface.
@@ -148,21 +150,33 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   float span = min(1.,pixels.x/pixels.y*.64);
   vec3 sun = mix(vec3(.46,.76,-.49),vec3(.29,.59,-.77),dawn);
   sun = mix(sun,vec3(-.22*span,.61,-.765),twilight ? 1. : dusk);
-  vec3 reflection = mix(sun,vec3(.245,.67,-.72),moon);
+  vec3 reflection = mix(sun,normalize(vec3(.216*span,.612,-.764)),moon);
   vec3 halfVector = normalize(normalize(reflection) - view);
-  float highlight = max(0., dot(n, halfVector));
+  float highlight = clamp(dot(n, halfVector),0.,1.);
   float glint = pow(highlight, 967.) + .45 * pow(highlight, 1750.);
   float path = reflection.x-view.x;
   float haze = exp(-5.8*path*path)*(.39+.61*vUv.y);
-  float band = exp(-28.*path*path + .25*curl.x);
   float skyWash = moving * (.34+.66*drop) * (.72+.42*lake+.15*normal.y);
   vec3 light = mix(vec3(1.,.979,.90),vec3(1.,.705,.43),dawn);
-  light = mix(light,vec3(.62,.86,1.),moon);
-  float shine = mix(.67,1.1,dawn)*(1.-.39*moon);
-  vec3 reflected = skyWash * mix(dawn*vec3(.47,.225,.19)*haze,vec3(.064,.136,.25)*band,moon);
-  reflected += light * moving * ((.046+.22*dawn+.075*moon)*pow(highlight, 35.)
+  float shine = mix(.67,1.1,dawn);
+  vec3 reflected = skyWash*dawn*vec3(.47,.225,.19)*haze;
+  reflected += light * moving * ((.046+.22*dawn)*pow(highlight, 35.)
     + glint*shine) * (.09 + 1.15*lake);
-  result += reflected*(1.-dusk);
+  result += reflected*(1.-dusk-night);
+
+  if (night>0.) {
+    // A long, broken column of silver. Only the wavelets facing the moon
+    // catch its brightest light. The wider penumbra fades near the camera.
+    float across = path/span + .061*normal.x + .025*curl.x;
+    float column = exp(-116.*across*across);
+    float veil = exp(-21.*across*across);
+    float falloff = .12+.88*vUv.y*vUv.y;
+    vec3 halo = vec3(.084,.166,.30)*veil + vec3(.21,.285,.32)*column;
+    float facets = .16*pow(highlight,96.) + .91*glint;
+    vec3 silver = vec3(.85,.96,1.)*facets*(.07+.48*veil+.45*column);
+    result += night*moving*(halo*falloff*(.53+.54*lake+.18*normal.y)
+      + silver*(.27+lake)*(.25+.75*vUv.y));
+  }
 
   if (dusk>0.) {
     // Scale the sky reflection with the visible width on narrow screens.
@@ -189,7 +203,8 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   float crest = abs(rim - width + normal.x * .057 + .23 * (lake-.5));
   float line = (1. - smoothstep(.014, .050 + aa, crest)) * smoothstep(.27,.55,grains * .44 + .56 * lake);
   line *= smoothstep(0.,.18, cycle) * (1. - smoothstep(.64,1.,cycle));
-  float foam = edge * (.27 + .45 * grains) + line * .72 + .14 * exp(-crest * 7.) * grains;
+  float foam = edge * (.27 + .45 * grains) * (1.-.38*night)
+    + line * .72 + .14 * exp(-crest * 7.) * grains;
   foam += .13 * (1. - smoothstep(.0,.36,rim)) * (grains + caustic);
   result = mix(result, foamLight, saturate01(foam));
   // Contact shade at the actual waterline follows the yaw of the boat.
@@ -211,11 +226,11 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
     float ripple = smoothstep(.33,.68,wind) * smoothstep(.25,.78,longwave.y+.46*curl.y)
       * smoothstep(.10,.67,wave.y+.4*fine.y);
     float swash = edge*smoothstep(.32,.76,.62*grains+.38*lake);
-    float breaking = .48*surf + .34*swash + .46*openWater*ripple;
+    float breaking = .39*surf + .22*swash + .37*openWater*ripple;
     float trail = smoothstep(.0,.56,wake);
     float power = glow*(breaking+trail*.70);
     float sparks = plankton(p+.11*longwave,t,pixelScale);
-    vec3 blue = mix(vec3(.006,.34,.87),vec3(.07,1.,.86),grains);
+    vec3 blue = mix(vec3(.006,.4,.90),vec3(.055,1.,.77),grains);
     result += blue*power*(.34+.7*grains)+vec3(.42,1.,1.)*sparks*power*1.44;
   }
   return result;

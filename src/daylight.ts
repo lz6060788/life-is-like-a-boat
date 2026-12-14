@@ -13,7 +13,7 @@ function palette(x:number,y:number,z:number,key:number,sky:number,ground:number,
 const day = palette(45,63,-33,0xfff4de,0xd6e4fa,0xacafc8,2.67,1.55)
 const dawn = palette(73,39,-48,0xffcb9b,0xdcc7f7,0x977fa1,2.6,1.29)
 const sunset = palette(-69,35,-47,0xffb460,0xc7d7f4,0x8d8ba0,3.24,1.18)
-const moon = palette(26,52,-52,0xabcfff,0x7396da,0x544880,.84,.75)
+const moon = palette(28,49,-56,0xa3d9ff,0x789fed,0x63749e,.99,.86)
 
 // The sky, the separate wildlife pass, the shadow camera and sea reflections
 // share one clock. Blend in linear light, keeping a positive light elevation.
