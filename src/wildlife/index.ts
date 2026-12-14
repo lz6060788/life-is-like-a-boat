@@ -9,14 +9,20 @@ import { createFlyingFish } from './flying.ts'
 import { depthSampler, whalePass } from './habitat.ts'
 import { createJellies } from './jellies.ts'
 import { createMantas } from './mantas.ts'
+import { createReefShark } from './reef-shark.ts'
 import { createShoal } from './shoal.ts'
+import { createTropical } from './tropical.ts'
 import { createTurtles } from './turtles.ts'
 import { createWhale } from './whale.ts'
 import { createWhaleShark } from './whale-shark.ts'
 import type { Encounter, WildlifeSound } from './types.ts'
 
 const offshore = { x:0, z:-63, yaw:-.95, vx:0 }
+const lagoon = { x:3, z:7.7 }
 const views = {
+  tropical: { boat:{ x:1.7,z:1.1,yaw:2.95 }, zoom:.39 },
+  fin: { boat: offshore, zoom:.49 },
+  shoal: { boat: {}, zoom:.52 },
   turtles: { boat: {}, zoom:.53 },
   mantas: { boat: offshore, zoom:.73 },
   terns: { boat: offshore, zoom:.73 },
@@ -28,7 +34,7 @@ const views = {
   flamingos: { boat:{ x:1.2,z:-5.2,yaw:-.48 }, zoom:.51 },
 }
 export type Preview = keyof typeof views
-type Species = Preview | 'shoal'
+type Species = Exclude<Preview,'tropical'>
 
 export function routeZoom(name?: Preview) {
   return name ? views[name].zoom : 1
@@ -62,11 +68,17 @@ export function createWildlife(scene: THREE.Scene, places: Place[], preview?: Pr
   sun.position.set(45,63,-33)
   swimmers.add(sun, new THREE.HemisphereLight(0xd6e4fa,0xacafc8,1.55))
   const active = new Map<Species,Encounter>()
+  // A resident school can coexist with a passing visitor. It does not consume
+  // the random encounter slot or reset any of its timers.
+  let resident: Encounter | null = null
+  let reefCheck = 0
   let t = 0, check = 0, quiet = 0, first = true, lastPod = -Infinity
   let due: Record<Species,number>
   function reset(route?: Preview) {
     preview = route
     for (const [name,event] of active) remove(name,event)
+    if (resident) leaveReef(resident)
+    reefCheck = route ? 22 : 7
     first = true
     t = check = quiet = 0
     lastPod = -Infinity
@@ -76,6 +88,7 @@ export function createWildlife(scene: THREE.Scene, places: Place[], preview?: Pr
       jellies: 25+random()*47,
       shark: 96+random()*96,
       flamingos: 35+random()*42,
+      fin: 47+random()*49,
     }
   }
   reset(preview)
@@ -94,6 +107,7 @@ export function createWildlife(scene: THREE.Scene, places: Place[], preview?: Pr
     if (name === 'jellies') due.jellies = t + 96 + random()*80
     if (name === 'shark') due.shark = t + 155 + random()*105
     if (name === 'flamingos') due.flamingos = t + 99 + random()*72
+    if (name === 'fin') due.fin = t + 113 + random()*74
     if (name === 'dolphins') {
       lastPod = t
       due.dolphins = t + 60 + random()*60
@@ -106,6 +120,38 @@ export function createWildlife(scene: THREE.Scene, places: Place[], preview?: Pr
     release(event.body)
     release(event.effects)
     active.delete(name)
+  }
+
+  function leaveReef(school: Encounter) {
+    release(school.body)
+    release(school.effects)
+    resident = null
+  }
+
+  function settle(school: Encounter | null) {
+    if (!school) return false
+    resident = school
+    school.body.name = 'tropical'
+    swimmers.add(school.body)
+    scene.add(school.effects)
+    return true
+  }
+
+  function visitReef(boat: Vessel) {
+    reefCheck = t + 1.5
+    for (const place of places) {
+      if (place.landmark || Math.hypot(boat.x-place.x,boat.z-place.z)>place.radius+12) continue
+      if (place.pier && Math.hypot(boat.x-lagoon.x,boat.z-lagoon.z)<16 &&
+        settle(createTropical(lagoon,31,depth))) return
+      const patches = place.coral
+      if (!patches?.length) continue
+      // Use actual generated patches and a stable subset so a return visit
+      // brings the player back to the same school, even after streaming a tile.
+      for (let i=place.seed%3; i<patches.length; i+=3) {
+        const x = place.x+patches[i].x, z = place.z+patches[i].z
+        if (Math.hypot(x-boat.x,z-boat.z)<18 && settle(createTropical({x,z},place.seed+i,depth))) return
+      }
+    }
   }
 
   // Check the water ahead and to either side. Turtles stay over a visible
@@ -160,10 +206,12 @@ export function createWildlife(scene: THREE.Scene, places: Place[], preview?: Pr
     first = false
     const demo = preview
     preview = undefined
-    if (opening && !demo) {
+    if (opening && (!demo || demo==='shoal')) {
       add('shoal',createShoal({ x:-5,z:1.6 },nextSeed(),depth,true))
       return
     }
+    if (demo === 'tropical' && settle(createTropical(lagoon,31,depth))) return
+    if (demo === 'fin' && add('fin',createReefShark(boat,11,depth))) return
     if (demo === 'turtles' && add('turtles',createTurtles({x:-4,z:0},7,depth))) return
     if (demo === 'jellies' && add('jellies',createJellies({x:boat.x-6,z:boat.z-5},28,depth))) return
     if (demo === 'shark' && add('shark',createWhaleShark(boat,2,depth))) return
@@ -195,6 +243,7 @@ export function createWildlife(scene: THREE.Scene, places: Place[], preview?: Pr
     }
     if (t>=due.mantas && water>6 && speed<6.2 && add('mantas',createMantas(boat,nextSeed(),depth))) return
     if (t>=due.terns && water>5 && feedingGround(boat,speed)) return
+    if (t>=due.fin && water>6 && speed<5.5 && add('fin',createReefShark(boat,nextSeed(),depth))) return
     if (water > 3 && speed >= 7 && t>=due.flying && (demo || random()<.7)) {
       if (add('flying',createFlyingFish(boat,nextSeed(),depth))) return
     }
@@ -223,6 +272,8 @@ export function createWildlife(scene: THREE.Scene, places: Place[], preview?: Pr
       if (name !== 'shoal') quiet = t + 5 + random()*6
       remove(name,event)
     }
+    if (!resident && t>=reefCheck) visitReef(boat)
+    if (resident && !resident.update(dt,boat,depth)) leaveReef(resident)
   }
-  return { update, reset, get swimmers() { return active.size ? swimmers : null } }
+  return { update, reset, get swimmers() { return active.size || resident ? swimmers : null } }
 }

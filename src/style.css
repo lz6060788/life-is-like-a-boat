@@ -55,6 +55,9 @@ dd{margin:0;color:#c0eae8}
 .route-list button{width:100%;height:auto;gap:6px;background:#b8eeff0b;border-color:#c5faff3b;border-radius:12px;padding:10px 0;letter-spacing:.05em}
 .route-list button:hover,.route-list button:focus-visible{background:#b7eee51f;border-color:#ffdf9d}
 .route-list svg{width:72px;height:43px;stroke:none;stroke-width:1.25}
+dialog:has(#routes:not([hidden])){width:min(495px,94vw);max-height:94dvh}
+@media(min-width:510px){.route-list{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:509px){.route-list svg{height:35px}.route-list button{gap:3px}}
 @media(max-width:360px){.route-list button{font-size:12px;letter-spacing:0}.route-list svg{width:58px}}
 @media(max-width:450px),(max-height:600px){dialog[aria-labelledby="guide-title"]{padding:22px}.route-list{gap:7px}.route-list button{padding:8px 0}dl div{padding:7px 0}}
 #loading{position:fixed;inset:0;display:grid;place-items:center;font:18px SimSun,serif;letter-spacing:.16em;background:#15597d;pointer-events:none;transition:opacity .4s}

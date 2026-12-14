@@ -134,7 +134,8 @@ function* build(isle: Place, root: THREE.Group) {
     root.add(createGroves([site], isle.height))
     yield
   }
-  const reef = createReef(isle.seed, isle.radius, isle.height)
+  isle.coral = []
+  const reef = createReef(isle.seed, isle.radius, isle.height, isle.coral)
   reef.traverse(part => {
     if (!(part instanceof THREE.Mesh)) return
     const points = part.geometry.getAttribute('position')

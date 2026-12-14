@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { Point } from './archipelago.ts'
 import { randomFrom } from './noise.ts'
 
 const tau = Math.PI * 2
@@ -11,6 +12,7 @@ const ochre = new THREE.Color(0xe86e35)
 /** One indexed mesh per island. Only the submerged shelf is colonised. */
 export function createReef(
   seed: number, radius: number, height: (x: number, z: number) => number,
+  patches: Point[],
 ): THREE.Group {
   const group = new THREE.Group()
   const random = randomFrom(seed ^ 0x4b28bd15)
@@ -119,6 +121,7 @@ export function createReef(
     const gx = height(x + 0.4, z) - y, gz = height(x, z + 0.4) - y
     if (y < -2.45 && gx * gx + gz * gz < 0.12 ** 2) continue
     centers.push({ x, z })
+    if (y < -1.35 && y > -4.2) patches.push({ x, z })
     const angle = Math.atan2(gx, -gz) + random() - 0.5
     const dx = Math.cos(angle), dz = Math.sin(angle)
     const length = 2.3 + random() * 2.7, width = 0.9 + random() * 1.2

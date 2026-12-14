@@ -153,13 +153,13 @@ test('open sea scheduling respects cooldowns without preview flags', () => {
 })
 
 test('preview routes use the real habitat, pause freezes the scene and home releases GPU resources', () => {
-  for (const name of ['dolphins','flying','whale','terns','turtles','mantas','jellies','shark','flamingos']) {
+  for (const name of ['dolphins','flying','whale','terns','turtles','mantas','jellies','shark','flamingos','fin','tropical','shoal']) {
     const boat = launch(), scene = new Scene()
     const wildlife = createWildlife(scene,area,previewAt(boat,name),31)
     wildlife.update(.06,boat)
     const body = active(wildlife,name)
     assert.ok(body,name)
-    const g = body.children[0].geometry
+    const g = body.getObjectByProperty('isMesh',true).geometry
     const version = g.attributes.position.version
     let released = false
     g.addEventListener('dispose',() => { released = true })
@@ -172,6 +172,24 @@ test('preview routes use the real habitat, pause freezes the scene and home rele
     wildlife.update(.06,launch())
     assert.ok(active(wildlife,'shoal'))
   }
+})
+
+test('a resident reef school coexists with passing wildlife and releases after sailing away', () => {
+  const wildlife = createWildlife(new Scene(),area,undefined,13)
+  const boat = launch()
+  for(let i=0;i<160;i++) wildlife.update(.05,boat)
+  const school = active(wildlife,'tropical')
+  assert.ok(school && active(wildlife,'shoal'))
+  let other = false
+  for(let i=0;i<1000;i++) {
+    wildlife.update(.05,boat)
+    if (active(wildlife,'turtles')) other = true
+  }
+  assert.ok(other)
+  assert.equal(active(wildlife,'tropical'),school)
+  boat.z = -70
+  for(let i=0;i<100;i++) wildlife.update(.05,boat)
+  assert.ok(!active(wildlife,'tropical'))
 })
 
 test('slow sailing lets turtles surface, while an approaching hull makes them dive', () => {

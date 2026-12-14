@@ -1,4 +1,4 @@
-import { islandAt, shelfDepth, shelfMargin, type Island } from './archipelago.ts'
+import { islandAt, shelfDepth, shelfMargin, type Island, type Point } from './archipelago.ts'
 import { hash, noise } from './noise.ts'
 import { stiltFootprints } from './stilts.ts'
 
@@ -12,6 +12,7 @@ export type Landmark = keyof typeof names
 
 export interface Place extends Island {
   landmark?: Landmark
+  coral?: Point[]
 }
 
 // Local reefs have their own depth fields, independent of the regular island
