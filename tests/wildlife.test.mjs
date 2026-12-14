@@ -13,6 +13,7 @@ import { createWhale } from '../src/wildlife/whale.ts'
 import { createTurtles } from '../src/wildlife/turtles.ts'
 import { createMantas } from '../src/wildlife/mantas.ts'
 import { createFeeding } from '../src/wildlife/feeding.ts'
+import { createJellies } from '../src/wildlife/jellies.ts'
 
 const deep = () => 13
 const area = []
@@ -150,7 +151,7 @@ test('open sea scheduling respects cooldowns without preview flags', () => {
 })
 
 test('preview routes use the real habitat, pause freezes the scene and home releases GPU resources', () => {
-  for (const name of ['dolphins','flying','whale','terns','turtles','mantas']) {
+  for (const name of ['dolphins','flying','whale','terns','turtles','mantas','jellies']) {
     const boat = launch(), scene = new Scene()
     const wildlife = createWildlife(scene,area,previewAt(boat,name),31)
     wildlife.update(.06,boat)
@@ -248,4 +249,23 @@ test('switching observation routes releases the previous flock and its splashes'
     assert.equal(scene.children.length,1)
   }
   for (const sound of ['tern','dive','splash','breath','fluke']) assert.ok(sounds.includes(sound),sound)
+})
+
+test('jellyfish pulse underwater and drift away from the passage of the boat', () => {
+  const center = {x:-6,z:-68}
+  assert.equal(createJellies(center,28,()=>1.9),null)
+  const calm = createJellies(center,28,depth)
+  const disturbed = createJellies(center,28,depth)
+  const idle = {...launch(),x:30,z:-63}
+  for (let i=0;i<160;i++) {
+    calm.update(.05,idle,depth)
+    disturbed.update(.05,{...idle,x:-6,z:-12-.35*i,vz:-7,yaw:0},depth)
+    assert.ok(highest(disturbed)<0)
+  }
+  const p = geometry(calm).attributes.position, q = geometry(disturbed).attributes.position
+  let delta = 0
+  for (let i=0;i<p.count;i++) delta+=Math.hypot(p.getX(i)-q.getX(i),p.getY(i)-q.getY(i),p.getZ(i)-q.getZ(i))
+  assert.ok(delta/p.count>.3)
+  for (let i=0;i<370;i++) if (!calm.update(.05,idle,depth)) return
+  assert.fail('jellyfish should finish drifting away')
 })

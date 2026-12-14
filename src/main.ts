@@ -4,7 +4,7 @@ import { createWorld } from './island'
 import { createBoat } from './boat'
 import { createOcean } from './ocean'
 import { createWake } from './wake'
-import { createWildlife, previewAt } from './wildlife'
+import { createWildlife, previewAt, routeZoom } from './wildlife'
 import { launch, sail } from './sailing'
 import { controls } from './controls'
 import { SeaAudio } from './audio'
@@ -42,9 +42,6 @@ const preview = previewAt(b,new URLSearchParams(location.search).get('encounter'
 const audio = new SeaAudio()
 const wildlife = createWildlife(worldScene,world.habitat,preview,undefined,
   (cue,x,z) => audio.cue(cue,x-b.x,z-b.z))
-function routeZoom(route: typeof preview) {
-  return route === 'turtles' ? .53 : route === 'mantas' || route === 'terns' ? .73 : 1
-}
 let zoom = routeZoom(preview)
 let focusX = preview ? b.x : 0, focusZ = preview ? b.z : 3.6, sailing = !!preview, refresh = true
 const ui = controls(canvas, audio, zoom, name => {

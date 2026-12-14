@@ -6,25 +6,36 @@ import type { Vessel } from '../sailing.ts'
 import { createFeeding } from './feeding.ts'
 import { createFlyingFish } from './flying.ts'
 import { depthSampler, whalePass } from './habitat.ts'
+import { createJellies } from './jellies.ts'
 import { createMantas } from './mantas.ts'
 import { createShoal } from './shoal.ts'
 import { createTurtles } from './turtles.ts'
 import { createWhale } from './whale.ts'
 import type { Encounter, WildlifeSound } from './types.ts'
 
-export type Preview = 'whale' | 'dolphins' | 'flying' | 'turtles' | 'mantas' | 'terns'
+const offshore = { x:0, z:-63, yaw:-.95, vx:0 }
+const views = {
+  turtles: { boat: {}, zoom:.53 },
+  mantas: { boat: offshore, zoom:.73 },
+  terns: { boat: offshore, zoom:.73 },
+  dolphins: { boat:{ ...offshore, yaw:Math.PI/2, vx:6 }, zoom:1 },
+  flying: { boat:{ ...offshore, yaw:Math.PI/2, vx:10.4 }, zoom:1 },
+  whale: { boat: offshore, zoom:1 },
+  jellies: { boat: offshore, zoom:.47 },
+}
+export type Preview = keyof typeof views
 type Species = Preview | 'shoal'
 
-// Optional deep-water starting positions for inspecting a particular encounter.
-// These still go through the regular depth checks, simulation and controls.
+export function routeZoom(name?: Preview) {
+  return name ? views[name].zoom : 1
+}
+
+// Only change the starting pose. The usual simulation and controls stay live.
 export function previewAt(boat: Vessel, name: string | null): Preview | undefined {
-  if (name === 'turtles') return name
-  if (name !== 'whale' && name !== 'dolphins' && name !== 'flying' && name !== 'mantas' && name !== 'terns') return
-  boat.x = 0
-  boat.z = -63
-  boat.yaw = name === 'flying' || name === 'dolphins' ? Math.PI/2 : -.95
-  boat.vx = name === 'flying' ? 10.4 : name === 'dolphins' ? 6 : 0
-  return name
+  if (!name || !Object.hasOwn(views,name)) return
+  const route = name as Preview
+  Object.assign(boat,views[route].boat)
+  return route
 }
 
 function release(group: THREE.Group) {
@@ -58,6 +69,7 @@ export function createWildlife(scene: THREE.Scene, places: Place[], preview?: Pr
     due = {
       shoal: 15+random()*15, dolphins: 60+random()*60, whale: 300+random()*300,
       flying: 0, turtles: 0, mantas: 32+random()*41, terns: 35+random()*48,
+      jellies: 25+random()*47,
     }
   }
   reset(preview)
@@ -73,6 +85,7 @@ export function createWildlife(scene: THREE.Scene, places: Place[], preview?: Pr
     if (name === 'turtles') due.turtles = t + 43 + random()*28
     if (name === 'mantas') due.mantas = t + 102 + random()*76
     if (name === 'terns') due.terns = t + 90 + random()*69
+    if (name === 'jellies') due.jellies = t + 96 + random()*80
     if (name === 'dolphins') {
       lastPod = t
       due.dolphins = t + 60 + random()*60
@@ -125,6 +138,7 @@ export function createWildlife(scene: THREE.Scene, places: Place[], preview?: Pr
       return
     }
     if (demo === 'turtles' && add('turtles',createTurtles({x:-4,z:0},7,depth))) return
+    if (demo === 'jellies' && add('jellies',createJellies({x:boat.x-6,z:boat.z-5},28,depth))) return
     if (demo === 'mantas' && add('mantas',createMantas(boat,9,depth))) return
     if (demo === 'terns' && add('terns',createFeeding({x:boat.x-9,z:boat.z-5},26,depth,sound))) return
     if (water > 9.5 && (demo === 'whale' || (t >= due.whale && Math.abs(boat.spin)<.28))) {
@@ -140,6 +154,12 @@ export function createWildlife(scene: THREE.Scene, places: Place[], preview?: Pr
     }
     if (active.size || (t < due.shoal && !demo)) return
     if (t>=due.turtles && water<7 && speed<4.5 && nearReef(boat,speed)) return
+    if (t>=due.jellies && water>=2.2 && speed<4 && (water<6 || t<due.mantas || due.jellies<due.mantas)) {
+      const a = boat.yaw + (random()-.5)*1.4
+      const r = 8+speed*3.65
+      const center = { x:boat.x+r*Math.sin(a), z:boat.z-r*Math.cos(a) }
+      if (add('jellies',createJellies(center,nextSeed(),depth))) return
+    }
     if (t>=due.mantas && water>6 && speed<6.2 && add('mantas',createMantas(boat,nextSeed(),depth))) return
     if (t>=due.terns && water>5 && feedingGround(boat,speed)) return
     if (water > 3 && speed >= 7 && t>=due.flying && (demo || random()<.7)) {
