@@ -63,7 +63,7 @@ export function controls(canvas: HTMLCanvasElement, audio: SeaAudio, initialZoom
   window.addEventListener('blur', clear)
   document.addEventListener('visibilitychange', clear)
   window.addEventListener('keydown', e => {
-    if (e.metaKey || e.ctrlKey || e.altKey || help.open) return
+    if (e.metaKey || e.ctrlKey || e.altKey || help.open || !byId('atlas').hidden) return
     if (e.code==='KeyT' && !e.repeat && !chart.active) openClock()
     if (clock.open) return
     if (e.code === 'KeyM' && !e.repeat) chart.open()
@@ -196,5 +196,11 @@ export function controls(canvas: HTMLCanvasElement, audio: SeaAudio, initialZoom
     if (coords.textContent !== pos) coords.textContent = pos
     audio.update(speed)
   }
-  return { read, show, get zoom() { return zoom }, get paused() { return help.open || chart.active || clock.open || document.hidden } }
+  function explore() {
+    clear()
+    if (chart.active) chart.close()
+    audio.update(0)
+  }
+  return { read, show, explore, get target() { return chart.target }, get zoom() { return zoom },
+    get paused() { return help.open || chart.active || clock.open || document.hidden } }
 }

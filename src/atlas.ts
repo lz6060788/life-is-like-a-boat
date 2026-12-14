@@ -1,0 +1,228 @@
+import './atlas.css'
+import { createAtlasPainter } from './atlas-painter'
+import { anchored, bounds, project, type View } from './atlas-view'
+import type { Point } from './archipelago'
+import { survey, type Waypoint } from './cartography'
+import type { Vessel } from './sailing'
+import { clamp } from './noise'
+import { approaches, chainAt, zones, type Zone } from './regions'
+import { names, placesAt, regionAt } from './places'
+
+const el = (id:string) => document.getElementById('atlas-'+id)!
+const button = (id:string) => el(id) as HTMLButtonElement
+const heldKeys = ['KeyW','KeyS','KeyA','KeyD','ArrowLeft','ArrowRight','ArrowDown','ArrowUp']
+
+export function createAtlas(ship:()=>Vessel, waypoint:()=>Waypoint|undefined,
+  pause:()=>void, refresh:()=>void) {
+  const root = document.getElementById('atlas')!
+  const surface = el('surface')
+  const canvas = el('canvas') as HTMLCanvasElement
+  const search = el('search'), find = button('find')
+  const form = el('jump') as HTMLFormElement
+  const east = form.elements.namedItem('east') as HTMLInputElement
+  const south = form.elements.namedItem('south') as HTMLInputElement
+  const ruler = el('ruler')
+  const keys = new Set<string>()
+  const fingers = new Map<number,Point>()
+  const touch = matchMedia('(pointer: coarse)').matches
+  let painter: ReturnType<typeof createAtlasPainter> | undefined
+  let view: View = {x:0,z:0,scale:1}
+  let width=1, height=1, dirty=true, detail=false
+  let cacheX=Infinity, cacheZ=Infinity, nearby:ReturnType<typeof survey>['places']=[]
+  let overviewScale=1
+
+  function update(next:View) {
+    view = {...next,scale:clamp(next.scale,...bounds(width,height,detail))}
+    dirty=true
+  }
+  const overview = () => Math.max(Math.min(width,height)/1120,Math.max(width,height)/2900)
+  const closeUp = () => Math.min(width,height)/85
+
+  function mode(real:boolean, center:Point=view, scale?:number) {
+    if (real && !detail) overviewScale=view.scale
+    detail=real
+    canvas.hidden=real
+    button('flat').setAttribute('aria-pressed',String(!real))
+    button('detail').setAttribute('aria-pressed',String(real))
+    const action = real ? '空格切换海图' : '点选岛屿看实景'
+    el('tip').textContent = touch ? '拖动平移 · 双指缩放' + (real ? '' : ' · '+action) :
+      '拖动平移 · 滚轮缩放 · '+action
+    update({x:center.x,z:center.z,scale:scale ?? (real ? closeUp() : overviewScale)})
+    dismiss()
+    refresh()
+  }
+
+  function resize() {
+    if (root.hidden) return
+    width=surface.clientWidth
+    height=surface.clientHeight
+    update(view)
+  }
+  window.addEventListener('resize',resize)
+
+  function resetInput() {
+    keys.clear()
+    fingers.clear()
+  }
+  window.addEventListener('blur',resetInput)
+  document.addEventListener('visibilitychange',resetInput)
+
+  function dismiss() {
+    search.hidden=true
+    find.setAttribute('aria-expanded','false')
+    surface.focus({preventScroll:true})
+  }
+  function open() {
+    if (!root.hidden) return
+    pause()
+    painter ??= createAtlasPainter(canvas)
+    root.hidden=false
+    resize()
+    mode(false,ship(),overview())
+  }
+  function close() {
+    resetInput()
+    root.hidden=true
+    refresh()
+  }
+  button('open').onclick=open
+  document.getElementById('chart-explore')!.onclick=open
+  button('close').onclick=close
+  button('flat').onclick=()=>{ if (detail) mode(false) }
+  button('detail').onclick=()=>{ if (!detail) mode(true) }
+  button('overview').onclick=()=>mode(false,view,bounds(width,height,false)[0])
+  button('ship').onclick=()=>mode(detail,ship(),view.scale)
+  find.onclick=()=>{
+    if (!search.hidden) return dismiss()
+    resetInput()
+    search.hidden=false
+    find.setAttribute('aria-expanded','true')
+    east.value=String(Math.round(view.x))
+    south.value=String(Math.round(view.z))
+  }
+  form.onsubmit=e=>{
+    e.preventDefault()
+    mode(detail,{x:east.valueAsNumber,z:south.valueAsNumber},detail ? view.scale : Math.max(view.scale,Math.min(width,height)/240))
+  }
+  function place(label:string, destination:()=>Point) {
+    const item=document.createElement('button')
+    item.textContent=label
+    item.type='button'
+    item.onclick=()=>mode(detail,destination(),detail ? closeUp() : Math.min(width,height)/215)
+    el('places').append(item)
+  }
+  place('我的小船',ship)
+  for (const p of placesAt(0,0)) place(p.landmark ? names[p.landmark] : '月牙环礁',()=>p)
+  for (const zone of Object.keys(approaches) as Zone[]) place(zones[zone],()=>chainAt(...approaches[zone])[0])
+
+  const pointAt=(x:number,y:number)=>project(view,width,height,detail,x,y)
+  function zoom(factor:number,x=width/2,y=height/2) {
+    update(anchored(view,width,height,detail,pointAt(x,y),x,y,view.scale*factor))
+  }
+  button('in').onclick=()=>{ dismiss();zoom(1.6) }
+  button('out').onclick=()=>{ dismiss();zoom(1/1.6) }
+  surface.addEventListener('wheel',e=>{
+    e.preventDefault()
+    const delta=e.deltaY*(e.deltaMode===1 ? 16 : e.deltaMode===2 ? height : 1)
+    zoom(Math.exp(-clamp(delta,-400,400)*.0024),e.clientX,e.clientY)
+  },{passive:false})
+
+  // Keep the point below the initial finger (or midpoint) fixed while dragging.
+  function gesture() {
+    const [a,b]=fingers.values()
+    if (!b) return {x:a.x,y:a.z,gap:1}
+    return {x:(a.x+b.x)/2,y:(a.z+b.z)/2,gap:Math.max(1,Math.hypot(a.x-b.x,a.z-b.z))}
+  }
+  let start={x:0,y:0,gap:1}, anchor:Point={x:0,z:0}, scale=1, tap=false
+  function begin() {
+    start=gesture()
+    anchor=pointAt(start.x,start.y)
+    scale=view.scale
+  }
+  surface.onpointerdown=e=>{
+    if (e.button!==0) return
+    tap=fingers.size===0 && search.hidden
+    dismiss()
+    surface.setPointerCapture(e.pointerId)
+    fingers.set(e.pointerId,{x:e.clientX,z:e.clientY})
+    begin()
+  }
+  surface.onpointermove=e=>{
+    if (!fingers.has(e.pointerId)) return
+    fingers.set(e.pointerId,{x:e.clientX,z:e.clientY})
+    const {x,y,gap}=gesture()
+    if (tap && Math.hypot(x-start.x,y-start.y)<4) return
+    tap=false
+    update(anchored(view,width,height,detail,anchor,x,y,scale*gap/start.gap))
+  }
+  function release(e:PointerEvent) {
+    if (!fingers.delete(e.pointerId)) return
+    if (fingers.size) begin()
+    else if (tap && e.type==='pointerup' && !detail) {
+      const island=painter?.pick(e.clientX,e.clientY)
+      if (island) mode(true,island)
+      else update({...pointAt(e.clientX,e.clientY),scale:view.scale})
+    }
+    tap=false
+  }
+  surface.onpointerup=surface.onlostpointercapture=surface.onpointercancel=release
+
+  window.addEventListener('keydown',e=>{
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    if (root.hidden) {
+      if (e.code==='KeyG' && !e.repeat && !document.querySelector('dialog[open]:not(#chart)')) open()
+      return
+    }
+    if (e.code==='Escape') {
+      if (!e.repeat) search.hidden ? close() : dismiss()
+      return
+    }
+    if (e.target instanceof HTMLInputElement) return
+    if (heldKeys.includes(e.code)) {
+      e.preventDefault()
+      keys.add(e.code)
+    } else if (e.code==='Equal' || e.code==='NumpadAdd') zoom(1.3)
+    else if (e.code==='Minus' || e.code==='NumpadSubtract') zoom(1/1.3)
+    else if (!e.repeat) {
+      if (e.code==='KeyG') close()
+      if (e.code==='KeyF') button('ship').click()
+      if (e.code==='Digit0') button('overview').click()
+      if (e.code==='Space' && !(e.target instanceof HTMLButtonElement)) {
+        e.preventDefault()
+        mode(!detail)
+      }
+    }
+  })
+  window.addEventListener('keyup',e=>keys.delete(e.code))
+
+  function frame(dt:number) {
+    if (keys.size && !fingers.size) {
+      const key=(a:string,b:string)=>Number(keys.has(a)||keys.has(b))
+      const dx=key('KeyD','ArrowRight')-key('KeyA','ArrowLeft')
+      const dz=key('KeyS','ArrowDown')-key('KeyW','ArrowUp')
+      const step=dt*Math.min(width,height)*.85/view.scale/Math.max(1,Math.hypot(dx,dz))
+      update({x:view.x+dx*step,z:view.z+dz*step,scale:view.scale})
+    }
+    if (!dirty) return
+    dirty=false
+    if (!detail) painter!.draw(view,ship(),waypoint())
+    const {x,z,scale}=view
+    if (Math.abs(x-cacheX)>100 || Math.abs(z-cacheZ)>100) {
+      nearby=survey(view,240,240).places
+      cacheX=x
+      cacheZ=z
+    }
+    el('name').textContent=regionAt(x,z,nearby)
+    el('coords').textContent=Math.round(Math.abs(x))+(x<0 ? ' W' : ' E')+'　'+Math.round(Math.abs(z))+(z<0 ? ' N' : ' S')
+    el('cross').hidden=!detail && Math.hypot(x-ship().x,z-ship().z)*scale<20
+    const [min,max]=bounds(width,height,detail)
+    button('in').disabled=scale>=max
+    button('out').disabled=scale<=min
+    const desired=Math.min(122,width*.26)/scale
+    const base=10**Math.floor(Math.log10(desired))
+    const metres=base*(desired>=base*5 ? 5 : desired>=base*2 ? 2 : 1)
+    ruler.style.width=metres*scale+'px'
+    ruler.textContent=Number(metres.toPrecision(3))+' m'
+  }
+  return {open,frame,get active(){return !root.hidden},get detail(){return detail},get view(){return view}}
+}

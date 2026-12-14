@@ -12,8 +12,10 @@ import { fitSun } from './sun'
 import { Daylight } from './daylight'
 import { regionAt, regionalStart } from './places'
 import { clamp, lerp, smooth } from './noise'
+import { createAtlas } from './atlas'
+import { cameraPose } from './atlas-view'
 
-const canvas = document.querySelector('canvas')!
+const canvas = document.querySelector<HTMLCanvasElement>('#sea')!
 const loading = document.getElementById('loading')!
 const context = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' })
 if (!context) {
@@ -64,6 +66,7 @@ const ui = controls(canvas, audio, zoom, daylight, () => { refresh = true }, nam
   refresh = true
   return zoom
 })
+const atlas = createAtlas(()=>b,()=>ui.target,ui.explore,()=>{ refresh=true })
 
 function resize() {
   const w = innerWidth, h = innerHeight
@@ -77,10 +80,45 @@ function resize() {
 window.addEventListener('resize',resize)
 resize()
 
-let last = performance.now(), time = 3.4
+function renderView(x:number, z:number, pitch:number, distance:number, near:number, far:number, t:number) {
+  camera.position.set(x,Math.sin(pitch)*distance,z+Math.cos(pitch)*distance)
+  camera.lookAt(x,0,z)
+  camera.near=near
+  camera.far=far
+  camera.updateProjectionMatrix()
+  const reach = fitSun(sun,camera,daylight.light.axis)
+  world.stream({x,z},reach,refresh)
+  world.animate(t,daylight.phases.z)
+}
+
+let last = performance.now(), time = 3.4, browseTime=time, browsing=false
+if (query.has('atlas')) {
+  boat.root.position.set(b.x,.038,b.z)
+  boat.root.rotation.y=-b.yaw
+  atlas.open()
+}
 function loop(now: number) {
-  const dt = ui.paused ? 0 : clamp((now - last)*.001,0,.075)
+  const elapsed = clamp((now-last)*.001,0,.075)
   last = now
+  if (atlas.active) {
+    if (document.hidden) return
+    if (!browsing) browseTime=time
+    browsing=true
+    atlas.frame(elapsed)
+    if (atlas.detail) {
+      const {x,z}=atlas.view
+      const {pitch,distance,near,far}=cameraPose(atlas.view,innerWidth,innerHeight)
+      browseTime+=elapsed
+      daylight.illuminate(sun,sky)
+      renderView(x,z,pitch,distance,near,far,browseTime)
+      ocean.render(worldScene,browseTime,boat.root,wildlife.swimmers,daylight.phases)
+      refresh=false
+    }
+    return
+  }
+  // Reload the actual sailing area before advancing collisions or encounters.
+  const dt = ui.paused || browsing ? 0 : elapsed
+  browsing=false
   if (!dt && !refresh) return
   time += dt
   daylight.advance(dt)
@@ -105,15 +143,7 @@ function loop(now: number) {
   const span = Math.max(57.6, Math.min(105, 89/camera.aspect)) * zoom
   const distance = span / (2*Math.tan(camera.fov * Math.PI/360))
   const pitch = (.72 + smooth(.29,.95,zoom)*.139) + smooth(1,1.65,zoom)*.12
-  camera.position.set(focusX, Math.sin(pitch)*distance, focusZ + Math.cos(pitch)*distance)
-  camera.lookAt(focusX,0,focusZ)
-  camera.near = distance * .3
-  camera.far = distance * 2.4 + 40
-  camera.updateProjectionMatrix()
-
-  const reach = fitSun(sun, camera, daylight.light.axis)
-  world.stream({ x: focusX, z: focusZ },reach,refresh)
-  world.animate(time,daylight.phases.z)
+  renderView(focusX,focusZ,pitch,distance,distance*.3,distance*2.4+40,time)
   wildlife.update(dt,b,daylight)
   ui.show(b, speed, regionAt(b.x, b.z, world.habitat))
   ocean.render(worldScene,time,boat.root,wildlife.swimmers,daylight.phases)

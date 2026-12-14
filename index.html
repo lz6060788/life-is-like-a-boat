@@ -17,6 +17,9 @@
     <div><h1 id="region">月牙环礁</h1><div id="coords"></div></div>
   </header>
   <nav aria-label="航行设置">
+    <button id="atlas-open" title="浏览世界地图 (G)" aria-label="浏览世界地图" aria-controls="atlas" aria-keyshortcuts="G">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.6"/><ellipse cx="12" cy="12" rx="4.5" ry="9.6"/><path d="M3 9h18M3 15h18"/></svg><span>世界地图</span>
+    </button>
     <button aria-label="附近海图" title="附近海图 (M)" id="map" aria-haspopup="dialog">
       <svg viewBox="0 0 24 24"><path d="m2.5 5.5 6-2 7 2 6-2v15l-6 2-7-2-6 2zM8.5 3.5v15m7-13v15"/></svg>
     </button>
@@ -61,6 +64,43 @@
   </footer>
   <div id="touch-tip">拖动航行 · 双指缩放</div>
   <div id="stick" hidden><div></div></div>
+  <section id="atlas" aria-label="世界地图" hidden>
+    <div id="atlas-surface" tabindex="0" aria-label="拖动或用方向键平移，加减键缩放，空格切换海图和实景，Esc 返回航行">
+      <canvas id="atlas-canvas"></canvas>
+    </div>
+    <div class="atlas-top">
+      <button id="atlas-find" aria-controls="atlas-search" aria-expanded="false" title="选择地点或输入坐标" aria-label="地点与坐标">
+        <svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.7"/><path d="m15 15 6 6"/></svg>
+        <span><strong id="atlas-name">世界地图</strong><small id="atlas-coords"></small></span>
+        <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div class="atlas-tabs" role="group" aria-label="地图视图">
+        <button id="atlas-flat" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="m2 5 6-2 8 2 6-2v16l-6 2-8-2-6 2zM8 3v16m8-14v16"/></svg>海图</button>
+        <button id="atlas-detail" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></svg>3D 实景</button>
+      </div>
+      <button id="atlas-close" title="返回航行 (Esc)" aria-label="返回航行"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span>返回航行</span></button>
+    </div>
+    <div id="atlas-search" hidden>
+      <div class="atlas-sub">快速前往</div>
+      <div id="atlas-places"></div>
+      <form id="atlas-jump">
+        <div class="atlas-sub">按坐标定位 · 米</div>
+        <label>东为正，西为负<input name="east" type="number" required min="-1000000" max="1000000" step="any" placeholder="东西坐标"></label>
+        <label>南为正，北为负<input name="south" type="number" required min="-1000000" max="1000000" step="any" placeholder="南北坐标"></label>
+        <button>前往</button>
+      </form>
+    </div>
+    <div class="atlas-tools">
+      <button id="atlas-in" title="放大 (+)" aria-label="放大地图"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg></button>
+      <button id="atlas-out" title="缩小 (−)" aria-label="缩小地图"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg></button>
+      <button id="atlas-ship" title="定位小船 (F)" aria-label="定位小船"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4V1m0 22v-3M1 12h3m16 0h3"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/></svg></button>
+      <button id="atlas-overview" title="全景总览 (0)" aria-label="全景总览"><svg viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg></button>
+    </div>
+    <div id="atlas-north" aria-hidden="true">N<svg viewBox="0 0 42 42"><circle cx="21" cy="21" r="18" fill="none" stroke="#ffecc180"/><path fill="#f6f2d2" d="m21 1 5 20-5 20-5-20Z"/><path fill="#ff916c" d="m21 1 5 20-5-3-5 3Z"/><path d="m2 21 19-2 19 2-19 2Z" fill="#fffbdb"/></svg></div>
+    <div id="atlas-cross" aria-hidden="true"></div>
+    <div id="atlas-ruler"></div>
+    <div id="atlas-tip"></div>
+  </section>
   <dialog id="clock" aria-labelledby="clock-title">
     <form method="dialog">
       <button class="dismiss" aria-label="关闭时光面板"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button>
@@ -101,7 +141,7 @@
           <path d="M13 2 23 27 13 22 3 27Z" fill="#ff895f" stroke="#fff6e7" stroke-width="2"/>
         </svg>
       </div>
-      <div class="legend"><span>点选地标导航</span><button id="port" type="button">标记母港</button><button id="unmark" value="clear">取消标记</button></div>
+      <div class="legend"><button id="chart-explore" type="button">世界地图 ↗</button><button id="port" type="button">标记母港</button><button id="unmark" value="clear">取消标记</button></div>
     </form>
   </dialog>
   <dialog aria-labelledby="guide-title">
@@ -117,6 +157,7 @@
         <div><dt>拖动掌舵</dt><dd>拖得越远，航速越快</dd></div>
         <div><dt>拉近 · 拉远</dt><dd>滚轮或双指缩放</dd></div>
         <div><dt>近海 · 远海导航</dt><dd>M 或点小地图</dd></div>
+        <div><dt>自由浏览世界地图</dt><dd>G 或地球按钮</dd></div>
         <div><dt>返回月牙环礁</dt><dd>R</dd></div>
       </dl>
       <button type="button" class="guide-link" id="watch">

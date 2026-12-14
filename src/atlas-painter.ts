@@ -298,7 +298,8 @@ export function createAtlasPainter(canvas:HTMLCanvasElement) {
     if (pending.length && !refining) sharpen(pending,density,{...view},{...boat},target)
 
     const bx=sx(boat),by=sy(boat)
-    const occupied=[box(bx,by,37,37),box(w/2,h/2,28,28),box(27,h/2,54,240)]
+    const tools=w<=515 && h>w ? box(w/2,h-70,202,56) : box(45,h/2,65,240)
+    const occupied=[box(bx,by,37,37),box(w/2,h/2,28,28),tools,box(w-42,108,64,96)]
     if (target) {
       const x=sx(target),y=sy(target)
       ctx.save()
@@ -319,7 +320,7 @@ export function createAtlasPainter(canvas:HTMLCanvasElement) {
       ctx.restore()
       occupied.push(box(x,y,22,22))
     }
-    for (const {x,y,p} of visible) {
+    for (const {x,y,p,major} of visible) {
       if (p.landmark && scale>=.56 && Math.hypot(x-bx,y-by)>21 &&
         (!target || Math.hypot(x-sx(target),y-sy(target))>18)) {
         ctx.save()
@@ -335,21 +336,25 @@ export function createAtlasPainter(canvas:HTMLCanvasElement) {
         ctx.fill(icons[p.landmark])
         ctx.restore()
       }
-      occupied.push(box(x,y,20,20))
+      // At broad scales reserve only real symbols and principal islands. The
+      // tiny, unlabelled outliers would otherwise exclude most names on mobile.
+      if (p.landmark && scale>=.56) occupied.push(box(x,y,20,20))
+      else if (scale>.48 || major) occupied.push(box(x,y,12,12))
     }
-    const priority=({p,major}:Plot)=>p.pier ? 0 : p.landmark ? 1 : major ? 2 : 3
+    const priority=({p,major,x,y}:Plot)=>(p.pier ? 0 : p.landmark ? 1 : major ? 2 : 3)
+      +Math.hypot(x-w/2,y-h/2)/Math.hypot(w,h)
     visible.sort((a,b)=>priority(a)-priority(b))
     for (const plot of visible) {
       const {p,x,y,major,label}=plot
       if (!major && (!p.landmark || scale<.79)) continue
       if (x<0 || x>w || y<0 || y>h) continue
-      if (labels.some(a=>a.plot.label===label && Math.hypot(x-a.plot.x,y-a.plot.y)<265)) continue
+      if (labels.some(a=>a.plot.label===label && Math.hypot(x-a.plot.x,y-a.plot.y)<Math.min(265,w*.54))) continue
       const font=p.pier ? 17 : p.landmark ? 12 : w<600 ? 13 : 15
       ctx.font='600 '+font+'px "Songti SC",STSong,SimSun,serif'
       const text=major ? label.split('').join('\u200a') : label
       const span=ctx.measureText(text).width+17
-      const lift=p.landmark ? 24 : clamp((p.radius-22)*scale+15,22,92)
-      for (const dy of [lift,-lift]) {
+      const lift=p.landmark ? 24 : clamp((p.radius-22)*scale+15,27,92)
+      for (const dy of [lift,-lift,lift+14,-lift-14]) {
         const bounds=box(x,y+dy,span,font+12)
         if (bounds.left<6 || bounds.top<78 || bounds.right>w-6 || bounds.bottom>h-60 ||
           occupied.some(a=>intersects(a,bounds))) continue

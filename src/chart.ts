@@ -104,5 +104,6 @@ export function createChart(clearInput: () => void) {
     bearing.setAttribute('visibility', metres < 1 ? 'hidden' : 'visible')
     bearing.setAttribute('transform', 'rotate(' + angle*180/Math.PI + ' 40 40)')
   }
-  return { open, update, get active() { return dialog.open }, clear() { target = undefined } }
+  return { open, update, get active() { return dialog.open }, get target() { return target },
+    clear() { target = undefined }, close() { dialog.close() } }
 }
