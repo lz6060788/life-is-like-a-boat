@@ -3,12 +3,14 @@ import { createDolphins } from '../dolphins.ts'
 import { randomFrom } from '../noise.ts'
 import type { Place } from '../places.ts'
 import type { Vessel } from '../sailing.ts'
+import { createChase } from './chase.ts'
 import { createFeeding } from './feeding.ts'
 import { createFlamingos } from './flamingos.ts'
 import { createFlyingFish } from './flying.ts'
 import { depthSampler, whalePass } from './habitat.ts'
 import { createJellies } from './jellies.ts'
 import { createMantas } from './mantas.ts'
+import { createMigration } from './migration.ts'
 import { createReefShark } from './reef-shark.ts'
 import { createShoal } from './shoal.ts'
 import { createTropical } from './tropical.ts'
@@ -20,6 +22,8 @@ import type { Encounter, WildlifeSound } from './types.ts'
 const offshore = { x:0, z:-63, yaw:-.95, vx:0 }
 const lagoon = { x:3, z:7.7 }
 const views = {
+  migration: { boat: offshore, zoom:.91 },
+  chase: { boat: offshore, zoom:.56 },
   tropical: { boat:{ x:1.7,z:1.1,yaw:2.95 }, zoom:.39 },
   fin: { boat: offshore, zoom:.49 },
   shoal: { boat: {}, zoom:.52 },
@@ -89,6 +93,8 @@ export function createWildlife(scene: THREE.Scene, places: Place[], preview?: Pr
       shark: 96+random()*96,
       flamingos: 35+random()*42,
       fin: 47+random()*49,
+      chase: 58+random()*68,
+      migration: 480+random()*360,
     }
   }
   reset(preview)
@@ -108,11 +114,19 @@ export function createWildlife(scene: THREE.Scene, places: Place[], preview?: Pr
     if (name === 'shark') due.shark = t + 155 + random()*105
     if (name === 'flamingos') due.flamingos = t + 99 + random()*72
     if (name === 'fin') due.fin = t + 113 + random()*74
+    if (name === 'chase') due.chase = t + 109 + random()*85
     if (name === 'dolphins') {
       lastPod = t
       due.dolphins = t + 60 + random()*60
     }
-    if (name === 'whale') due.whale = t + 300 + random()*300
+    if (name === 'whale') {
+      due.whale = t + 300 + random()*300
+      due.migration = Math.max(due.migration,t+100)
+    }
+    if (name === 'migration') {
+      due.migration = t + 480 + random()*360
+      due.whale = Math.max(due.whale,t+100)
+    }
     return true
   }
 
@@ -212,12 +226,19 @@ export function createWildlife(scene: THREE.Scene, places: Place[], preview?: Pr
     }
     if (demo === 'tropical' && settle(createTropical(lagoon,31,depth))) return
     if (demo === 'fin' && add('fin',createReefShark(boat,11,depth))) return
+    if (demo === 'chase' && add('chase',createChase(boat,12,depth,sound))) return
+    if (demo === 'migration' && add('migration',createMigration(boat,15,depth,sound))) return
     if (demo === 'turtles' && add('turtles',createTurtles({x:-4,z:0},7,depth))) return
     if (demo === 'jellies' && add('jellies',createJellies({x:boat.x-6,z:boat.z-5},28,depth))) return
     if (demo === 'shark' && add('shark',createWhaleShark(boat,2,depth))) return
     if (demo === 'flamingos' && add('flamingos',createFlamingos({x:-3,z:-13.5},17,depth))) return
     if (demo === 'mantas' && add('mantas',createMantas(boat,9,depth))) return
     if (demo === 'terns' && add('terns',createFeeding({x:boat.x-9,z:boat.z-5},26,depth,sound))) return
+    if (water>10 && t>=due.migration && speed<4 && Math.abs(boat.spin)<.28) {
+      if (add('migration',createMigration(boat,nextSeed(),depth,sound))) return
+      // Recheck the full width of the pod's corridor after changing position.
+      due.migration = t+8
+    }
     if (water > 9.5 && (demo === 'whale' || (t >= due.whale && Math.abs(boat.spin)<.28))) {
       const path = whalePass(boat,depth,demo ? randomFrom(86) : random)
       if (path) {
@@ -230,20 +251,27 @@ export function createWildlife(scene: THREE.Scene, places: Place[], preview?: Pr
       return
     }
     if (active.size || (t < due.shoal && !demo)) return
-    if (t>=due.shark && water>7 && speed<5.8 && Math.abs(boat.spin)<.4) {
-      if (add('shark',createWhaleShark(boat,nextSeed(),depth))) return
-    }
     if (t>=due.flamingos && water<6 && speed<5 && shallows(boat,speed)) return
     if (t>=due.turtles && water<7 && speed<4.5 && nearReef(boat,speed)) return
-    if (t>=due.jellies && water>=2.2 && speed<4 && (water<6 || t<due.mantas || due.jellies<due.mantas)) {
-      const a = boat.yaw + (random()-.5)*1.4
-      const r = 8+speed*3.65
-      const center = { x:boat.x+r*Math.sin(a), z:boat.z-r*Math.cos(a) }
-      if (add('jellies',createJellies(center,nextSeed(),depth))) return
+    // A quiet stretch can make several visitors eligible together. Prefer
+    // the longest wait so a stationary sailor sees each kind in turn.
+    const visitors = ['shark','mantas','jellies','terns','fin','chase'] as const
+    for (const name of [...visitors].sort((a,b)=>due[a]-due[b])) {
+      if (t<due[name]) break
+      if (name==='shark' && water>7 && speed<5.8 && Math.abs(boat.spin)<.4 &&
+          add(name,createWhaleShark(boat,nextSeed(),depth))) return
+      if (name==='jellies' && water>=2.2 && speed<4) {
+        const a = boat.yaw + (random()-.5)*1.4
+        const r = 8+speed*3.65
+        const center = { x:boat.x+r*Math.sin(a), z:boat.z-r*Math.cos(a) }
+        if (add(name,createJellies(center,nextSeed(),depth))) return
+      }
+      if (name==='mantas' && water>6 && speed<6.2 && add(name,createMantas(boat,nextSeed(),depth))) return
+      if (name==='terns' && water>5 && feedingGround(boat,speed)) return
+      if (name==='fin' && water>6 && speed<5.5 && add(name,createReefShark(boat,nextSeed(),depth))) return
+      if (name==='chase' && water>6 && speed<5 && Math.abs(boat.spin)<.4 &&
+          add(name,createChase(boat,nextSeed(),depth,sound))) return
     }
-    if (t>=due.mantas && water>6 && speed<6.2 && add('mantas',createMantas(boat,nextSeed(),depth))) return
-    if (t>=due.terns && water>5 && feedingGround(boat,speed)) return
-    if (t>=due.fin && water>6 && speed<5.5 && add('fin',createReefShark(boat,nextSeed(),depth))) return
     if (water > 3 && speed >= 7 && t>=due.flying && (demo || random()<.7)) {
       if (add('flying',createFlyingFish(boat,nextSeed(),depth))) return
     }

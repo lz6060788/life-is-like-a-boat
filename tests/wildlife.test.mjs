@@ -153,7 +153,7 @@ test('open sea scheduling respects cooldowns without preview flags', () => {
 })
 
 test('preview routes use the real habitat, pause freezes the scene and home releases GPU resources', () => {
-  for (const name of ['dolphins','flying','whale','terns','turtles','mantas','jellies','shark','flamingos','fin','tropical','shoal']) {
+  for (const name of ['dolphins','flying','whale','terns','turtles','mantas','jellies','shark','flamingos','fin','tropical','shoal','migration','chase']) {
     const boat = launch(), scene = new Scene()
     const wildlife = createWildlife(scene,area,previewAt(boat,name),31)
     wildlife.update(.06,boat)
