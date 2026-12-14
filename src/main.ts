@@ -92,7 +92,7 @@ function loop(now: number) {
   boat.root.rotation.set(.019*Math.sin(time*2.23) + .005*forwardSpeed,-b.yaw,
     .031*Math.cos(time*1.83) - lean * .14, 'YXZ')
   boat.animate(time, speed, b.spin * .6, daylight.phases.z)
-  wake.update(b,time)
+  wake.update(b,time,daylight.phases.z)
 
   zoom = lerp(zoom,ui.zoom,1-Math.exp(-dt*6.5))
   const track = sailing ? 1 : smooth(1,.52,zoom)

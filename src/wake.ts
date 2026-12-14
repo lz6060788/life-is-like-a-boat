@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import type { Vessel } from './sailing'
-import { clamp, smooth } from './noise'
+import type { Vessel } from './sailing.ts'
+import { clamp, smooth } from './noise.ts'
 
 const segments = 100
 interface Sample { x: number; z: number; a: number; time: number; wash: number }
@@ -18,7 +18,7 @@ export function createWake(map: THREE.Texture) {
   shape.setAttribute('position',position)
   shape.setAttribute('wash',tex)
   const mat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: map }, t: { value: 0 } },
+    uniforms: { map: { value: map }, t: { value: 0 }, glow: { value:0 } },
     side: THREE.DoubleSide, transparent: true, depthWrite: false,
     // Preserve the seabed in RGB, store the remaining clear water in alpha.
     blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.OneFactor,
@@ -35,6 +35,7 @@ export function createWake(map: THREE.Texture) {
     fragmentShader: `
       uniform sampler2D map;
       uniform float t;
+      uniform float glow;
       varying vec3 vWash;
       varying vec2 xz;
       void main(){
@@ -46,12 +47,14 @@ export function createWake(map: THREE.Texture) {
         float fizz = (1.-smoothstep(.28,.84,r)) * (.3+spray.a*.6+bubbles);
         float trail = fizz * smoothstep(.074,.19,age) * (.39 + .44*spray.r);
         float alpha = min(1.,wave+trail) * vWash.z * pow(1.-age,1.34) * (.48+spray.b);
+        float diffuse = exp(-abs(edge)*4.1) + .32*(1.-smoothstep(.13,.92,r));
+        alpha += glow*.31*vWash.z*diffuse*(1.-age)*(.5+bubbles);
         gl_FragColor = vec4(.89,1.,1.,alpha);
       }`,
   })
   const mesh = new THREE.Mesh(shape,mat)
   mesh.frustumCulled = false
-  function update(b: Vessel, time: number) {
+  function update(b: Vessel, time: number, night = 0) {
     const fwd = b.vx * Math.sin(b.yaw) - b.vz * Math.cos(b.yaw)
     const sign = fwd >= 0 ? 1 : -1
     const speed = Math.abs(fwd)
@@ -60,6 +63,7 @@ export function createWake(map: THREE.Texture) {
     if (!samples.length || time - samples[0].time >= .029) samples.unshift(head)
     while (samples.length > segments || time - samples[samples.length-1].time > 2.95) samples.pop()
     mat.uniforms.t.value = time
+    mat.uniforms.glow.value = smooth(.32,.94,night)
     const oldest = samples[samples.length-1].time
     let active = false
     for (let i=0; i<=samples.length; i++) {

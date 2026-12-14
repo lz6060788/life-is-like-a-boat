@@ -290,19 +290,21 @@ export function createWildlife(scene: THREE.Scene, places: Place[], preview?: Pr
 
   function update(dt: number, boat: Vessel, daylight?: Daylight) {
     daylight?.illuminate(sun,sky)
-    if (dt <= 0) return
-    t += dt
-    if (t >= check && t >= quiet) {
+    if (dt > 0) t += dt
+    if (dt > 0 && t >= check && t >= quiet) {
       check = t + .48
       // Travelling through a channel should still attract a pod if a school
       // is swimming behind us. Larger encounters always have the sea to themselves.
       if (!active.size || (active.size===1 && active.has('shoal'))) schedule(boat)
     }
     for (const [name,event] of active) {
+      event.setNight?.(daylight?.phases.z ?? 0)
+      if (dt<=0) continue
       if (event.update(dt,boat,depth,daylight)) continue
       if (name !== 'shoal') quiet = t + 5 + random()*6
       remove(name,event)
     }
+    if (dt<=0) return
     if (!resident && t>=reefCheck) visitReef(boat)
     if (resident && !resident.update(dt,boat,depth)) leaveReef(resident)
   }

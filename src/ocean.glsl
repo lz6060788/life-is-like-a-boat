@@ -37,14 +37,20 @@ const mat2 twist = mat2(.67,-.74,.74,.67);
 
 // Swimmers have real metric depths. Keep the silhouette under the surface,
 // losing warm colours first, then detail, then contrast as the animal dives.
-vec3 swimmers(vec3 background, vec3 ray, float limit, inout float surface) {
+vec3 swimmers(vec3 background, vec3 ray, float limit, out float surface) {
+  surface = 1.;
   float z = texture2D(animalDepth, vUv).x;
-  if (z >= 1.) return background;
+  vec4 texel = texture2D(animalColor, vUv);
+  // At a multisampled silhouette, colour can be present without depth.
+  // Only light in excess of the premultiplied coverage belongs to the halo.
+  vec3 scattered = max(texel.rgb-vec3(texel.a),vec3(0.));
+  if (z >= 1.) {
+    return background + scattered * smoothstep(0.,.25,limit);
+  }
   float d = -eye.y - distanceFromCamera(z) * ray.y;
   if (d > limit) return background;
-  vec4 texel = texture2D(animalColor, vUv);
   // An exposed back hides the waves and wash behind it.
-  surface *= 1. - texel.a * (1. - smoothstep(-.10,.06,d));
+  surface = 1. - texel.a * (1. - smoothstep(-.10,.06,d));
   vec3 skin = linearToOutputTexel(texel / max(texel.a,.001)).rgb;
   skin *= mix(vec3(1.),vec3(.90,.77,.75),phases.y);
   skin *= mix(vec3(1.),vec3(.50,.65,.86),phases.z);
@@ -52,7 +58,21 @@ vec3 swimmers(vec3 background, vec3 ray, float limit, inout float surface) {
   vec3 tint = skin * vec3(.61,.94,1.03) + vec3(.005,.04,.07);
   tint = mix(tint, background * vec3(.28,.46,.58), smoothstep(.95,4.8,d));
   float a = (1. - .20*wet) * (1. - smoothstep(3.1,9.,d));
-  return mix(background, mix(skin,tint,wet), a * texel.a);
+  return mix(background, mix(skin,tint,wet), a * texel.a) + phases.z*scattered;
+}
+
+// Flashes from stirred plankton. Resolve dots in world space, with a wider
+// footprint at distant zooms to avoid subpixel shimmer.
+float plankton(vec2 p, float t, float pixelScale) {
+  vec2 grid = p*3.6;
+  vec2 id = floor(grid);
+  vec3 h = fract(id.xyx*vec3(.1031,.1030,.0973));
+  h += dot(h,h.yzx+33.33);
+  vec3 hash = fract((h.xxy+h.yzz)*h.zyx);
+  vec2 uv = fract(grid)-.18-.64*hash.xy;
+  float footprint = clamp(pixelScale*3.6,.045,.32);
+  float pulse = smoothstep(.42,.96,sin(6.28*hash.z+3.*t));
+  return pulse*(1.-smoothstep(.05,.1+footprint,length(uv)))*(.13/footprint);
 }
 
 vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
@@ -161,6 +181,21 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   result += foamLight * (1. - smoothstep(.0,.10,lap)) * grains * cap * .83;
   float wake = 1. - texture2D(sceneColor, vUv).a;
   result = mix(result, foamLight*vec3(.93,1.,1.), wake * surface);
+  if (night>.32) {
+    float glow = smoothstep(.32,.94,night)*surface;
+    // Only breaking crests and disturbances light up. Leave quiet troughs dark.
+    float surf = exp(-4.3*crest)*smoothstep(.22,.62,.6*grains+.4*lake)
+      * smoothstep(0.,.14,cycle)*(1.-smoothstep(.63,1.,cycle));
+    float ripple = smoothstep(.33,.68,wind) * smoothstep(.25,.78,longwave.y+.46*curl.y)
+      * smoothstep(.10,.67,wave.y+.4*fine.y);
+    float swash = edge*smoothstep(.32,.76,.62*grains+.38*lake);
+    float breaking = .48*surf + .34*swash + .46*openWater*ripple;
+    float trail = smoothstep(.0,.56,wake);
+    float power = glow*(breaking+trail*.70);
+    float sparks = plankton(p+.11*longwave,t,pixelScale);
+    vec3 blue = mix(vec3(.006,.34,.87),vec3(.07,1.,.86),grains);
+    result += blue*power*(.34+.7*grains)+vec3(.42,1.,1.)*sparks*power*1.44;
+  }
   return result;
 }
 

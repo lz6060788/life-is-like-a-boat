@@ -11,8 +11,9 @@ const bellGap = 1.45
 
 // Draw the trailing ribbons first. The bell blends over the arms, then the
 // water pass adds the real background and absorbs colour with depth.
-function membrane() {
+function membrane(night: THREE.Uniform<number>) {
   return new THREE.ShaderMaterial({
+    uniforms:{night},
     transparent:true, side:THREE.DoubleSide, forceSinglePass:true,
     vertexShader:`
       attribute vec4 pigment;
@@ -25,12 +26,15 @@ function membrane() {
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
       }`,
     fragmentShader:`
+      uniform float night;
       varying vec4 tint;
       varying vec2 p;
       void main(){
         if(tint.a<=.002) discard;
+        vec3 phosphor = mix(vec3(.028,.82,1.),vec3(.50,.16,1.),smoothstep(.16,.72,tint.r));
         if(p.x>1.5){
-          gl_FragColor = vec4(mix(tint.rgb,vec3(1.),.26),tint.a);
+          vec3 ribbon = mix(tint.rgb,vec3(1.),.26);
+          gl_FragColor = vec4(mix(ribbon,phosphor,night),tint.a*(1.+.26*night));
           return;
         }
         float r = length(p);
@@ -47,9 +51,53 @@ function membrane() {
         vec3 c = mix(tint.rgb*(.43+.29*r),vec3(1.),hot);
         c += tint.rgb*(.33*halo+.12*cos(4.*angle)*(1.-r));
         float a = .34+.19*halo+.34*rim+.45*clover+.15*ribs+.24*shine;
+        c = mix(c,phosphor*(.48+halo*.72+hot*.83)+vec3(.7,.95,1.)*hot*hot,night);
+        a += night*(.08+.17*ribs);
         gl_FragColor = vec4(c,tint.a*min(a,.95));
       }`,
   })
+}
+
+// One soft billboard per bell. Add scattered light to RGB only so the
+// transparent fringe never becomes opaque in the underwater depth pass.
+function bloom(count:number, night:THREE.Uniform<number>) {
+  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
+    uniforms:{night}, transparent:true, depthWrite:false,
+    blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneFactor,
+    vertexShader:`
+      varying vec2 offset;
+      varying vec3 tint;
+      void main(){
+        vec4 at = modelViewMatrix*instanceMatrix[3];
+        at.xy += position.xy*instanceMatrix[0].x;
+        offset = position.xy;
+        tint = instanceColor;
+        gl_Position = projectionMatrix*at;
+      }`,
+    fragmentShader:`
+      uniform float night;
+      varying vec2 offset;
+      varying vec3 tint;
+      void main(){
+        float r2 = dot(offset,offset);
+        float haze = (exp(-4.6*r2)+.38*exp(-18.*r2))*(1.-smoothstep(.55,1.,r2));
+        gl_FragColor = vec4(tint*night*haze,0.);
+      }`,
+  }),count)
+  mesh.frustumCulled = false
+  mesh.renderOrder = 10
+  mesh.visible = false
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+  const matrix = new THREE.Matrix4(), color = new THREE.Color()
+  const cyan = new THREE.Color(.016,.58,1), lilac = new THREE.Color(.4,.10,1)
+  function light(i:number, j:Jelly, y:number, pulse:number, visibility:number) {
+    const r = j.radius*(2.1+.75*pulse)
+    matrix.makeScale(r,r,r).setPosition(j.x,y+.03,j.z)
+    mesh.setMatrixAt(i,matrix)
+    color.copy(cyan).lerp(lilac,smooth(.16,.72,j.hue.r))
+    mesh.setColorAt(i,color.multiplyScalar((.24+.34*pulse)*visibility*smooth(-3,-.35,y)))
+  }
+  return {mesh,light}
 }
 
 function room(x: number,z: number,r: number,depth: WaterDepth) {
@@ -112,9 +160,15 @@ export function createJellies(center: Point,seed: number,depth: WaterDepth): Enc
   geometry.setAttribute('position',pos)
   geometry.setAttribute('pigment',pigment)
   geometry.setAttribute('disc',disc)
-  const mesh = new THREE.Mesh(geometry,membrane())
+  const night = new THREE.Uniform(0)
+  const glow = bloom(sea.length,night)
+  const mesh = new THREE.Mesh(geometry,membrane(night))
   mesh.frustumCulled = false
-  body.add(mesh)
+  body.add(mesh,glow.mesh)
+  function setNight(amount:number) {
+    night.value = smooth(.32,.94,amount)
+    glow.mesh.visible = night.value>0
+  }
 
   let time = 0
   function update(dt: number,boat: Vessel,depth: WaterDepth) {
@@ -122,7 +176,7 @@ export function createJellies(center: Point,seed: number,depth: WaterDepth): Enc
     if (time>=duration) return false
     const speed = hypot(boat.vx,boat.vz)
     const fx = sin(boat.yaw), fz = -cos(boat.yaw)
-    let cursor = 0
+    let cursor = 0, index = 0
     for (const j of sea) {
       const alpha = smooth(j.enter,j.enter+2.34,time)*smooth(j.leave,j.leave-3.6,time)
       const beat = time*j.rate+j.phase
@@ -165,6 +219,7 @@ export function createJellies(center: Point,seed: number,depth: WaterDepth): Enc
       const tiltZ = .17*sin(time*.51+j.phase)-.19*j.vz
       const bell = j.radius*(.52+.27*squeeze)
       const veil = alpha*(1-.5*j.sink)
+      glow.light(index++,j,top,squeeze,veil)
       const flex = clamp((water+top-.11)/(2.1*j.radius),.25,1)
       for (let i=0; i<arms; i++) {
         const a = j.yaw+i*tau/arms
@@ -197,8 +252,9 @@ export function createJellies(center: Point,seed: number,depth: WaterDepth): Enc
         }
       }
     }
+    glow.mesh.instanceMatrix.needsUpdate = glow.mesh.instanceColor!.needsUpdate = true
     pos.needsUpdate = pigment.needsUpdate = true
     return true
   }
-  return { body,effects,update }
+  return { body,effects,update,setNight }
 }
