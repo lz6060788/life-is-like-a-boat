@@ -4,6 +4,7 @@ import { randomFrom } from '../noise.ts'
 import type { Place } from '../places.ts'
 import type { Vessel } from '../sailing.ts'
 import { createFeeding } from './feeding.ts'
+import { createFlamingos } from './flamingos.ts'
 import { createFlyingFish } from './flying.ts'
 import { depthSampler, whalePass } from './habitat.ts'
 import { createJellies } from './jellies.ts'
@@ -24,6 +25,7 @@ const views = {
   whale: { boat: offshore, zoom:1 },
   jellies: { boat: offshore, zoom:.47 },
   shark: { boat: offshore, zoom:.64 },
+  flamingos: { boat:{ x:1.2,z:-5.2,yaw:-.48 }, zoom:.51 },
 }
 export type Preview = keyof typeof views
 type Species = Preview | 'shoal'
@@ -73,6 +75,7 @@ export function createWildlife(scene: THREE.Scene, places: Place[], preview?: Pr
       flying: 0, turtles: 0, mantas: 32+random()*41, terns: 35+random()*48,
       jellies: 25+random()*47,
       shark: 96+random()*96,
+      flamingos: 35+random()*42,
     }
   }
   reset(preview)
@@ -90,6 +93,7 @@ export function createWildlife(scene: THREE.Scene, places: Place[], preview?: Pr
     if (name === 'terns') due.terns = t + 90 + random()*69
     if (name === 'jellies') due.jellies = t + 96 + random()*80
     if (name === 'shark') due.shark = t + 155 + random()*105
+    if (name === 'flamingos') due.flamingos = t + 99 + random()*72
     if (name === 'dolphins') {
       lastPod = t
       due.dolphins = t + 60 + random()*60
@@ -129,6 +133,25 @@ export function createWildlife(scene: THREE.Scene, places: Place[], preview?: Pr
     return false
   }
 
+  // Cast short rays across the shelf. Prefer the bands just off the beach,
+  // leaving enough space for the player to watch before the flock takes off.
+  function shallows(boat: Vessel, speed: number) {
+    const offset = boat.yaw + random()*.48
+    for (let i=0;i<12;i++) {
+      const a = offset + (i%2 ? -1 : 1)*Math.ceil(i/2)*Math.PI/6
+      const fx = Math.sin(a), fz = -Math.cos(a)
+      for (let r=2;r<=18+speed*1.5;r+=1.4) {
+        const x = boat.x+r*fx, z = boat.z+r*fz
+        const d = depth(x,z)
+        if (d<.1) break
+        if (r<8.8 || d>1.32) continue
+        if (add('flamingos',createFlamingos({x,z},nextSeed(),depth))) return true
+        break
+      }
+    }
+    return false
+  }
+
   function schedule(boat: Vessel) {
     const speed = Math.hypot(boat.vx,boat.vz)
     const water = depth(boat.x,boat.z)
@@ -144,6 +167,7 @@ export function createWildlife(scene: THREE.Scene, places: Place[], preview?: Pr
     if (demo === 'turtles' && add('turtles',createTurtles({x:-4,z:0},7,depth))) return
     if (demo === 'jellies' && add('jellies',createJellies({x:boat.x-6,z:boat.z-5},28,depth))) return
     if (demo === 'shark' && add('shark',createWhaleShark(boat,2,depth))) return
+    if (demo === 'flamingos' && add('flamingos',createFlamingos({x:-3,z:-13.5},17,depth))) return
     if (demo === 'mantas' && add('mantas',createMantas(boat,9,depth))) return
     if (demo === 'terns' && add('terns',createFeeding({x:boat.x-9,z:boat.z-5},26,depth,sound))) return
     if (water > 9.5 && (demo === 'whale' || (t >= due.whale && Math.abs(boat.spin)<.28))) {
@@ -161,6 +185,7 @@ export function createWildlife(scene: THREE.Scene, places: Place[], preview?: Pr
     if (t>=due.shark && water>7 && speed<5.8 && Math.abs(boat.spin)<.4) {
       if (add('shark',createWhaleShark(boat,nextSeed(),depth))) return
     }
+    if (t>=due.flamingos && water<6 && speed<5 && shallows(boat,speed)) return
     if (t>=due.turtles && water<7 && speed<4.5 && nearReef(boat,speed)) return
     if (t>=due.jellies && water>=2.2 && speed<4 && (water<6 || t<due.mantas || due.jellies<due.mantas)) {
       const a = boat.yaw + (random()-.5)*1.4

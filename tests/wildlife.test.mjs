@@ -15,6 +15,7 @@ import { createMantas } from '../src/wildlife/mantas.ts'
 import { createFeeding } from '../src/wildlife/feeding.ts'
 import { createJellies } from '../src/wildlife/jellies.ts'
 import { createWhaleShark } from '../src/wildlife/whale-shark.ts'
+import { createFlamingos } from '../src/wildlife/flamingos.ts'
 
 const deep = () => 13
 const area = []
@@ -152,7 +153,7 @@ test('open sea scheduling respects cooldowns without preview flags', () => {
 })
 
 test('preview routes use the real habitat, pause freezes the scene and home releases GPU resources', () => {
-  for (const name of ['dolphins','flying','whale','terns','turtles','mantas','jellies','shark']) {
+  for (const name of ['dolphins','flying','whale','terns','turtles','mantas','jellies','shark','flamingos']) {
     const boat = launch(), scene = new Scene()
     const wildlife = createWildlife(scene,area,previewAt(boat,name),31)
     wildlife.update(.06,boat)
@@ -288,4 +289,28 @@ test('a whale shark requires a deep lane and its dorsal fin stays submerged', ()
     }
   }
   assert.fail('shark should have left the area')
+})
+
+test('wading flamingos need a shallow shelf and take off sooner when approached', () => {
+  const center = {x:-3,z:-13.5}
+  assert.equal(createFlamingos(center,17,deep),null)
+  assert.equal(createFlamingos(center,17,()=>0),null)
+  const boat = launch()
+  previewAt(boat,'flamingos')
+  function watch(approach) {
+    const birds = createFlamingos(center,17,depth)
+    for(let i=0;i<620;i++) {
+      const near = approach && i>60
+      const alive = birds.update(.05,near ? {...boat,...center} : boat,depth)
+      if(i===0) {
+        const g = geometry(birds)
+        assert.equal(Math.max(...g.index.array)+1,g.attributes.position.count)
+      }
+      if(i===120) assert.equal(highest(birds)>4,approach)
+      if(!alive) return i/20
+    }
+    assert.fail('flock did not fly away')
+  }
+  assert.ok(watch(true)<14)
+  assert.ok(watch(false)>24)
 })
