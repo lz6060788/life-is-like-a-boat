@@ -37,10 +37,12 @@ body:has(#atlas:not([hidden]))>:is(header,nav,aside,footer,#minimap,#touch-tip,#
 #atlas-search{position:absolute;left:var(--edge);top:calc(var(--top) + 68px);padding:17px;width:min(328px,100% - 2*var(--edge));max-height:calc(100% - var(--top) - var(--bottom) - 68px);overflow:auto;overscroll-behavior:contain;z-index:2}
 .atlas-sub{color:#a8ccd6;font-size:12px;letter-spacing:.12em}
 #atlas-places,.atlas-list,#atlas-jump{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-#atlas-places,.atlas-list{margin:11px 0 17px}
+#atlas-groups{display:flex;gap:3px;padding:3px;background:#001d315e;border-radius:12px;margin-bottom:13px}
+#atlas #atlas-groups button{flex:1;padding:8px 0;font-size:14px;border-radius:9px}
+#atlas #atlas-groups [aria-pressed=true]{color:#0a3449;background:var(--cream)}
+#atlas-events .atlas-sub{grid-column:1/-1;letter-spacing:.04em;margin:0 0 4px}
 #atlas-search :is(#atlas-places,.atlas-list) button{background:#b8edf20d;border:1px solid #cbf3ea2e;padding:9px 4px;font-size:13px}
 #atlas-search :is(#atlas-places,.atlas-list) button:hover{background:#cfeef41f;color:var(--cream)}
-#atlas-jump{border-top:1px solid #c3efee30;padding-top:14px}
 #atlas-jump .atlas-sub,#atlas #atlas-jump button{grid-column:1/-1}
 #atlas-jump label{font-size:11px;color:#cedee3}
 #atlas-jump input{display:block;width:100%;background:#051e30a6;color:#fff;padding:8px 10px;border-radius:7px;border:1px solid #accdda44;margin:5px 0;font-size:16px}

@@ -81,6 +81,18 @@ export function createAtlas(ship:()=>Vessel, waypoint:()=>Waypoint|undefined,
     find.setAttribute('aria-expanded','false')
     surface.focus({preventScroll:true})
   }
+  const groups=el('groups').querySelectorAll('button')
+  function selectGroup(name:string) {
+    for(const item of groups) {
+      const id=item.getAttribute('aria-controls')!
+      const selected=id===name
+      item.setAttribute('aria-pressed',String(selected))
+      document.getElementById(id)!.hidden=!selected
+    }
+    search.scrollTop=0
+  }
+  for(const item of groups) item.onclick=()=>selectGroup(item.getAttribute('aria-controls')!)
+
   function open() {
     if (!root.hidden) return
     pause()
@@ -88,6 +100,13 @@ export function createAtlas(ship:()=>Vessel, waypoint:()=>Waypoint|undefined,
     root.hidden=false
     resize()
     mode(false,origin,overview())
+  }
+  function browse(group:string|null) {
+    open()
+    if(group==='events'||group==='wonders') {
+      selectGroup('atlas-'+group)
+      find.click()
+    }
   }
   function close() {
     resetInput()
@@ -237,5 +256,5 @@ export function createAtlas(ship:()=>Vessel, waypoint:()=>Waypoint|undefined,
     ruler.style.width=metres*scale+'px'
     ruler.textContent=Number(metres.toPrecision(3))+' m'
   }
-  return {open,frame,get active(){return !root.hidden},get detail(){return detail},get view(){return view},get demo(){return demo}}
+  return {browse,frame,get active(){return !root.hidden},get detail(){return detail},get view(){return view},get demo(){return demo}}
 }

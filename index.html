@@ -81,13 +81,18 @@
       <button id="atlas-close" title="返回航行 (Esc)" aria-label="返回航行"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span>返回航行</span></button>
     </div>
     <div id="atlas-search" hidden>
-      <div class="atlas-sub">快速前往</div>
+      <div id="atlas-groups" role="group" aria-label="浏览分类">
+        <button aria-controls="atlas-places" aria-pressed="true">地点</button>
+        <button aria-controls="atlas-wonders" aria-pressed="false">奇观</button>
+        <button aria-controls="atlas-events" aria-pressed="false">事件</button>
+        <button aria-controls="atlas-jump" aria-pressed="false">坐标</button>
+      </div>
       <div id="atlas-places"></div>
-      <div class="atlas-sub">海上奇观</div>
-      <div id="atlas-wonders" class="atlas-list"></div>
-      <div class="atlas-sub">事件预览 · 仅在实景中播放</div>
-      <div id="atlas-events" class="atlas-list"></div>
-      <form id="atlas-jump">
+      <div id="atlas-wonders" class="atlas-list" hidden></div>
+      <div id="atlas-events" class="atlas-list" hidden>
+        <div class="atlas-sub">循环预览 · 船位和航行时间保持不变</div>
+      </div>
+      <form id="atlas-jump" hidden>
         <div class="atlas-sub">按坐标定位 · 米</div>
         <label>东为正，西为负<input name="east" type="number" required step="any" placeholder="东西坐标"></label>
         <label>南为正，北为负<input name="south" type="number" required step="any" placeholder="南北坐标"></label>

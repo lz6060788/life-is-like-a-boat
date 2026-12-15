@@ -108,7 +108,7 @@ let last = performance.now(), time = 3.4, browseTime=time, browsing=false
 if (query.has('atlas')) {
   boat.root.position.set(b.x,.038,b.z)
   boat.root.rotation.y=-b.yaw
-  atlas.open()
+  atlas.browse(query.get('atlas'))
 }
 function loop(now: number) {
   const elapsed = clamp((now-last)*.001,0,.075)
