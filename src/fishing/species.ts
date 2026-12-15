@@ -12,6 +12,11 @@ export interface Species {
   icon: string
 }
 
+export function specimen(id:string,name:string,group:string,description:string,
+  min:number,mean:number,max:number,sd:number,weight:number,icon:string):Species {
+  return {id,name,group,description,min,mean,max,sd,weight,icon}
+}
+
 export function choose(pool: Species[], random = Math.random) {
   let ticket = random() * pool.reduce((sum, s) => sum + s.weight, 0)
   for (const s of pool) {
