@@ -17,21 +17,33 @@ function breach(root:THREE.Group):Pose {
   const pod=[[-8,-8,.74,5.4],[1,-14,.57,8.2],[9,-6,.68,11.7]].map(([x,z,size,peak])=>{
     const whale=humpback(rand)
     whale.mesh.scale.setScalar(size)
-    root.add(whale.mesh)
-    return {x,z,peak,whale}
+    const shade=new THREE.Mesh(whale.mesh.geometry,new THREE.MeshBasicMaterial({
+      color:0x04233b,side:THREE.DoubleSide,transparent:true,
+    }))
+    shade.matrixAutoUpdate=false
+    shade.frustumCulled=false
+    root.add(whale.mesh,shade)
+    return {x,z,peak,whale,shade}
   })
   const spray=motes(330,0xd6faff)
   root.add(spray.mesh)
-  return (t,fade,hull)=>{
-    for(const {x,z,peak,whale} of pod) {
+  return (t,fade,hull,light)=>{
+    const {axis}=light.light
+    for(const {x,z,peak,whale,shade} of pod) {
       const u=t-peak, px=x+4.55*u
-      whale.mesh.visible=Math.abs(u)<2.6
+      shade.visible=whale.mesh.visible=Math.abs(u)<2.6
       if(!whale.mesh.visible) continue
       whale.swim(3+.86*u)
       // Pitch down through re-entry while rolling onto the pale flank.
       const clearance=smooth(5,12,Math.hypot(hull.x-px,hull.z-z))
       whale.mesh.position.set(px,Math.max(-16,3.36-4.9*u*u)-14*(1-clearance*fade),z)
       whale.mesh.rotation.set(.89+.67*sin(1.5*u),.13,-.1-.83*clamp(u,-1.2,1.2),'YZX')
+      whale.mesh.updateMatrix()
+      shade.material.opacity=.54*smooth(-1.7,2.8,whale.mesh.position.y)
+      shade.visible=shade.material.opacity>.002
+      shade.matrix.set(1,-axis.x/axis.y,0,0, 0,.001,0,-.14, 0,-axis.z/axis.y,1,0, 0,0,0,1)
+        .multiply(whale.mesh.matrix)
+      shade.matrixWorldNeedsUpdate=true
     }
     spray.animate(t,(o,i,time)=>{
       const {x,z,peak}=pod[Math.floor(i/110)]
@@ -40,11 +52,11 @@ function breach(root:THREE.Group):Pose {
       const cx=x+(launch?-5:5)
       const strength=fade*smooth(4,10,Math.hypot(hull.x-cx,hull.z-z))
       const age=clamp(u,0,3.5), s=sin(i*61.7)
-      const r=1.32+age*1.96+.41*s
+      const r=1.32+age*1.96+.41*s+.32*sin(i*38.91)
       const lift=Math.max(0,age*(5.57+1.91*s-4.91*age))
       o.position.set(cx+cos(a)*r*1.37,.06+lift,z+sin(a)*r)
       o.rotation.y=-a
-      const k=strength*(launch?.65:1)*smooth(0,.12,u)*smooth(3.3,.42,u)*(.8+.2*s)
+      const k=strength*(launch?.93:1.24)*smooth(0,.12,u)*smooth(3.3,.72,u)*(.8+.2*s)
       o.scale.set(.21*k,(.09+.18*lift)*k,(.4+.11*age)*k)
     })
   }
@@ -77,8 +89,8 @@ function baitball(root:THREE.Group):Pose {
       o.position.set(x,-dive,z)
       o.rotation.y=-a-PI*.5+.18*sin(14*t+i)
       o.scale.setScalar(s)
-      const flash=Math.max(0,cos(2*a+ring*3-t*1.85+u*2))**6
-      fish.mesh.setColorAt(i,color.setHex(0xbcdfea).multiplyScalar(.15+flash*1.76))
+      const flash=Math.max(0,cos(2*a+ring*3-t*1.85+u*2))**4
+      fish.mesh.setColorAt(i,color.setHex(0xcfeaff).multiplyScalar(.27+.12*sin(i)+flash*1.76))
     })
     fish.mesh.instanceColor!.needsUpdate=true
   }
@@ -142,9 +154,9 @@ function vent(root:THREE.Group):Pose {
         const s=.139*fade*(.75+.25*sin(i*43))*(1-u*u)
         o.scale.set(s,s*(1+height*.48*(1-u)),s)
       } else {
-        const r=(t*.53+i*.031)%1
+        const r=(t*.53+i*.031+.28*sin(i*72.11))%1
         o.position.set(cos(a)*3.8*r,.045,sin(a)*3.8*r)
-        const s=.15*fade*(1-r)
+        const s=.13*fade*(1-r)*(.83+.3*sin(i))
         o.scale.set(s,.31*s,2.8*s)
         o.rotation.y=-a
       }

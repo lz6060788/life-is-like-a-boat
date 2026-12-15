@@ -63,7 +63,7 @@ export function forest(place:Place) {
   const random=randomFrom(place.seed)
   const g=new THREE.BufferGeometry()
   const verts:number[]=[],tints:number[]=[],indices:number[]=[],flex:number[]=[]
-  const amber=new THREE.Color(0xc9ad38), green=new THREE.Color(0x36985c)
+  const amber=new THREE.Color(0x9b9637), green=new THREE.Color(0x167650)
   function node(x:number,y:number,z:number,w:number,c:THREE.Color,shade:number) {
     verts.push(x,submergedY(y),z)
     tints.push(c.r*shade,c.g*shade,c.b*shade)
