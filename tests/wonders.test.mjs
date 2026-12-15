@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { banks, wonders } from '../src/wonders/banks.ts'
+import { banks, submergedY, wonders } from '../src/wonders/banks.ts'
 import { regionAt, worldPlaces } from '../src/places.ts'
 import { depthSampler } from '../src/wildlife/habitat.ts'
 import { waterfall } from '../src/wonders/falls.ts'
@@ -29,8 +29,8 @@ test('the new shelves submerge completely, vanish before tile edges and leave de
   }
 })
 
-test('the court and whale have room on the seabed at sailing scale',()=>{
-  for(const [key,minWidth] of [['temple',36],['whalefall',42]]) {
+test('the city and whale have room on the seabed at sailing scale',()=>{
+  for(const [key,minWidth] of [['atlantis',90],['whalefall',42]]) {
     const bank=banks.find(b=>b.key===key)
     const root=reefArt(bank)
     let width=0
@@ -41,9 +41,29 @@ test('the court and whale have room on the seabed at sailing scale',()=>{
       width=Math.max(width,max.x-min.x)
       assert.ok(max.y<-.35)
       const pos=m.geometry.attributes.position
-      for(let i=0;i<pos.count;i+=19) assert.ok(bank.height(pos.getX(i),pos.getZ(i))>-4,key)
+      if(key==='atlantis') {
+        assert.ok(max.z-min.z>=90 && max.y<submergedY(-2.6))
+        for(let i=0;i<pos.count;i+=19) {
+          const x=pos.getX(i),z=pos.getZ(i)
+          assert.ok(Math.hypot(x,z)<bank.radius-5)
+          assert.ok(bank.height(x,z)<-8,'keep the streets below the shoal band')
+        }
+      } else {
+        for(let i=0;i<pos.count;i+=19) assert.ok(bank.height(pos.getX(i),pos.getZ(i))>-4,key)
+      }
     })
     assert.ok(width>=minWidth,key)
+  }
+})
+
+test('the city basin has navigable channels and the retired reefs return to open sea',()=>{
+  const city=banks.find(b=>b.key==='atlantis')
+  const depth=depthSampler([...worldPlaces,...banks])
+  for(const [x,z] of [[-322,41],[-279,176]]) assert.ok(depth(x,z)>12)
+  for(let a=0;a<Math.PI*2;a+=.12) {
+    const sample=r=>depth(city.x+r*Math.cos(a),city.z+r*Math.sin(a))
+    for(const r of [13,29]) assert.ok(sample(r)>sample(r-5)+.65)
+    for(let r=0;r<=54;r++) assert.ok(sample(r)>8)
   }
 })
 

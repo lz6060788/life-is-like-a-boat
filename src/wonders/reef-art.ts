@@ -4,7 +4,7 @@ import type { Place } from '../places.ts'
 import { motes, sculpture, V } from './model.ts'
 import { submergedY } from './banks.ts'
 import { sandfall } from './sandfall.ts'
-import { temple } from './temple.ts'
+import { atlantis } from './atlantis.ts'
 import { whalefall } from './whalefall.ts'
 
 const { sin,cos }=Math
@@ -55,7 +55,7 @@ function garden(m:Model,p:Place) {
 }
 
 export function reefArt(place:Place) {
-  if(place.key==='temple') return temple(place)
+  if(place.key==='atlantis') return atlantis(place)
   if(place.key==='whalefall') return whalefall(place)
   if(place.key==='sandfall') return sandfall(place)
   const group=new THREE.Group(), m=sculpture()

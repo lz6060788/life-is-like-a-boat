@@ -39,7 +39,7 @@ const scenery = [...worldPlaces,...banks]
 
 function* terrain(isle: Place) {
   const { radius, height } = isle
-  const grid = Math.ceil(radius * (isle.landmark ? 4.6 : 6.4))
+  const grid = Math.ceil(radius * (isle.key==='atlantis' ? 3.2 : isle.landmark ? 4.6 : 6.4))
   const step = 2 * radius / grid
   const geo = new THREE.PlaneGeometry(radius * 2, radius * 2, grid, grid)
   geo.rotateX(-Math.PI / 2)
@@ -58,11 +58,12 @@ function* terrain(isle: Place) {
     const fleck = rand() - .5
     if (y < 0) {
       color.copy(damp).lerp(sand, smooth(-.05, -.72, y))
-      if (isle.key==='temple' || isle.key==='whalefall') {
-        const r=isle.key==='temple' ? Math.hypot(x,z) : Math.hypot(Math.max(0,Math.abs(x)-17),1.6*(z-.32*x))
+      if (isle.key==='whalefall') {
+        const r=Math.hypot(Math.max(0,Math.abs(x)-17),1.6*(z-.32*x))
         const basin=smooth(22,11,r+2*n)
         color.lerp(limestone,.7).multiplyScalar(1-basin*(.38+.12*n))
       }
+      if (isle.key==='atlantis') color.lerp(basalt,.76+.18*n)
       if (isle.key==='sandfall') {
         const edge=channel(x,z)
         const chute=smooth(-6,-1,edge)*smooth(4,1,edge)*smooth(12,7,Math.abs(x))
@@ -141,7 +142,7 @@ function scatter(isle: Island) {
     stone(x + r * .61, z + r * .35, r * .59, -.29, top * .7, 0x9d988b)
   }
   // Wildflowers collect on grassy contours, leaving the mill and the
-  // approach to the temple clear. Reuse the pebble batch for the small heads.
+  // approach to the observatory clear. Reuse the pebble batch for the small heads.
   if (isle.key==='windmill' || isle.key==='ruins') {
     for (let i=0;i<1800;i++) {
       const x=random()*40-20, z=random()*32-16

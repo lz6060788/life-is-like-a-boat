@@ -13,6 +13,7 @@ uniform vec2 planes;
 uniform vec2 pixels;
 uniform vec4 hull;
 uniform vec2 sinkhole;
+uniform vec3 sunkenCity;
 uniform int eventKind;
 uniform vec4 eventData; // centre xz, local seconds, light-adjusted envelope
 uniform vec3 ghost;
@@ -139,12 +140,18 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   }
   // Invert submergedY for optical depth.
   float d = depth > .72 ? .72 + (depth - .72) / .28 : max(depth, 0.);
-  vec2 uv = vUv + normal * min(.105, .067 * d) / (pixels * pixelScale);
+  vec2 district=p-sunkenCity.xy;
+  float distant=dot(district,district)/(sunkenCity.z*sunkenCity.z);
+  float city=(1.-smoothstep(.6,1.,distant))*smoothstep(1.3,3.,d);
+  vec2 uv = vUv + normal * min(.105+.093*city, .067 * d) / (pixels * pixelScale);
   float occluder = -eye.y - ray.y * viewDepth(uv);
   if (occluder < 0.) uv = vUv;
 
   vec3 bed = readColor(uv);
   float drop = smoothstep(1.56, 8.3, d + (shelf - .5) * d * .38);
+  // The higher roofs break through the haze, without turning the entire
+  // city into a shallow turquoise reef with a visible circular boundary.
+  drop=mix(drop,.89+.11*smoothstep(3.,9.,d),city);
   float bay = smoothstep(.18, 3.5, d);
   vec3 coast = mix(vec3(.46,.79,.78), vec3(.136,.637,.691), bay);
   vec3 offshore = mix(vec3(.056,.253,.426), vec3(.087,.403,.536), .20 + shelf * .73);
@@ -177,6 +184,15 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   result *= 1. - (1. - openWater) * bay * .48 * shade;
   result += (1. - openWater) * smoothstep(1.8,3.5,d) * shade * vec3(.01,.043,.056);
   result += .022 * vec3(.76,1.,1.) * caustic * bay * (1. - openWater);
+  if(city>0.) {
+    float deep=occluder<0. ? d : .72+(occluder-.72)/.28;
+    float silt=seaNoise(.026*district+.27*flow+.017*longwave);
+    float clear=(1.-smoothstep(3.6,10.2,deep))*(.18+.32*silt+.09*caustic);
+    vec3 stone=bed*vec3(.42,.83,.96)+vec3(.004,.023,.048)*(1.-.71*night);
+    // Shade the recessed faces and submerged rubble beneath the pale caps.
+    stone*=1.-.39*shade;
+    result=mix(result,mix(sea,stone,clear),city);
+  }
   float moving = smoothstep(0.,.7,d);
   if(eventKind==EVENT_LEVIATHAN) {
     float shape=passingShadow(offset+normal*.53,eventData.z);

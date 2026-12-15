@@ -61,7 +61,7 @@ const wildlife = createWildlife(worldScene,[...worldPlaces,...banks],preview,und
 const encounters=createEvents(wildlife.depth)
 const pageant=createPageant()
 encounters.reset(demoId)
-let zoom = wonder ? Math.max(39,wonder.span)/58 : demoId ? events[demoId].span/58 : departure ? 1.34 : routeZoom(preview)
+let zoom = wonder ? clamp(wonder.span/58,39/58,1.68) : demoId ? events[demoId].span/58 : departure ? 1.34 : routeZoom(preview)
 let sailing = !!(preview || departure), refresh = true
 let overview = wonder || (demoId && eventFocus(demoId))
 let focusX = overview?.x ?? (sailing ? b.x : 0), focusZ = overview?.z ?? (sailing ? b.z : 3.6)

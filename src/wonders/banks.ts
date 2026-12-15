@@ -8,6 +8,7 @@ export function submergedY(y:number) {
 }
 
 export const hole = { x:227, z:-175 }
+export const city = { x:325, z:158, radius:62 }
 function sinkhole(x:number,z:number) {
   const r = Math.hypot(x+.13*z,1.1*z)
   const shelf = noise(x*.12,z*.12)
@@ -24,9 +25,14 @@ function ossuary(x:number,z:number) {
     +10*smooth(10.5,21,r+1.44*noise(x*.23,z*.15)))
 }
 
-function temple(x:number,z:number) {
+// The old quays are separated by deep channels. Keep the surrounding
+// basin below the turquoise shoal band right through to the open sea.
+function basin(x:number,z:number) {
   const r=Math.hypot(x,z)
-  return -(3.5+.13*noise(.42*x,.29*z)+10*smooth(21.5,33,r+noise(.2*x,.19*z)*1.6))
+  const canals=smooth(3.3,1.35,Math.min(Math.abs(r-13),Math.abs(r-29)))
+  const silt=.38*noise(.1*x,.1*z)+.16*noise(.32*x,.32*z)
+  const bed=8.74+.85*smooth(23,49,r)+silt+1.45*canals
+  return -(bed+(13-bed)*smooth(46,60,r+1.6*noise(.2*x,.19*z)))
 }
 const sinBend=(x:number)=>Math.sin(x*.41)
 export function channel(x:number,z:number) {
@@ -45,11 +51,11 @@ function bank(key:string,label:string,x:number,z:number,radius:number,height:Pla
 export const banks = [
   bank('bluehole','深海蓝洞',hole.x,hole.z,36,sinkhole),
   bank('whalefall','鲸落遗迹',-78,223,48,ossuary),
-  bank('temple','海底神殿',342,99,37,temple),
+  bank('atlantis','亚特兰蒂斯',city.x,city.z,city.radius,basin),
   bank('sandfall','海底沙瀑',211,239,33,sandfall),
 ]
 
-const spans:Record<string,number>={bluehole:48,temple:54,whalefall:61}
+const spans:Record<string,number>={bluehole:48,atlantis:112,whalefall:61}
 export const wonders = [
   ...banks.map(({key,label,x,z})=>{
     const span=spans[key]??33
