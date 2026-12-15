@@ -250,11 +250,11 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
     if(eventKind==EVENT_BLOOM) {
       // Light only the steep side of swells. The bow and fresh wake
       // continue to excite plankton even in the darker troughs.
-      float patch=eventData.w*(1.-smoothstep(8.,34.,length(offset)+8.*(lake-.5)));
+      float bloomArea=eventData.w*(1.-smoothstep(8.,34.,length(offset)+8.*(lake-.5)));
       float cresting=smoothstep(.08,.69,curl.y+.41*wave.y+.51*longwave.y);
       float disturbance=exp(-abs(gunwale)*3.2)*cap+trail;
-      power+=glow*patch*(.13+.94*cresting+1.3*disturbance)*(.3+wind);
-      result+=glow*patch*vec3(.002,.07,.19)*(.46+cresting);
+      power+=glow*bloomArea*(.13+.94*cresting+1.3*disturbance)*(.3+wind);
+      result+=glow*bloomArea*vec3(.002,.07,.19)*(.46+cresting);
     }
     if(eventKind==EVENT_RIVER) {
       // A winding cold current with a diffuse core and discrete blooms
