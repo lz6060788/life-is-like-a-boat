@@ -141,6 +141,7 @@ npm run dev
 | `src/regions.ts` | 定义固定岛位、地名、局部岸线控制点和植被。每段岸线可独立调节宽度。 |
 | `src/archipelago.ts` | 按控制点和局部起伏生成岸线、海拔、礁石、树丛和码头。 `coast(x,z)` 为正代表在水上，`height(x,z)` 为正代表高于水面。 |
 | `src/mangroves.ts`、`src/stacks.ts` | 沿真实岸线布置红树林、石灰岩柱及碎岩。 |
+| `src/windmill.ts`、`src/ruins.ts`、`src/shipwreck.ts`、`src/basalt.ts` | 风车和田地、星盘石廊、搁浅的木帆船与火山岩壁。模型在各自岛屿的局部坐标中构建。 |
 | `src/sea-bounds.ts` | 船与镜头的矩形范围。 |
 | `src/places.ts` | 组合起航区地标和各海域的岛礁，地标的可通行区域由局部距离函数决定。 |
 | `src/cartography.ts`、`src/chart.ts`、`src/minimap.ts` | 海图与小地图共用地形采样、海深配色和航向计算，小地图按岛缓存轮廓。 |

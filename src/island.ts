@@ -11,6 +11,10 @@ import { createSeaArch } from './sea-arch'
 import { createStilts } from './stilts'
 import { createMangroves } from './mangroves'
 import { createStacks } from './stacks'
+import { createWindmill } from './windmill'
+import { createRuins } from './ruins'
+import { createShipwreck } from './shipwreck'
+import { createBasalt } from './basalt'
 
 const soil = new THREE.Color('#fbe8c4')
 const damp = new THREE.Color('#d3bd99')
@@ -20,6 +24,12 @@ const moss = new THREE.Color('#506f38')
 const sand = new THREE.Color('#f3e5c0')
 const silt = new THREE.Color('#aa976d')
 const limestone = new THREE.Color('#beb7a0')
+const spring = new THREE.Color('#94b452')
+const fern = new THREE.Color('#75914a')
+const basalt = new THREE.Color('#635862')
+const cinder = new THREE.Color('#9d826e')
+const shell = new THREE.Color('#ffd1ba')
+const chalk = new THREE.Color('#fff4d7')
 
 // Compress the submerged portion of the geometry as seen through the water.
 // This keeps steep underwater slopes from occluding the colour gradient.
@@ -53,7 +63,21 @@ function* terrain(isle: Place) {
       if (isle.zone === 'mangroves') {
         color.lerp(silt,.4 + .43*dune).lerp(moss,smooth(.06,.73,y)*(.69+.35*n))
       }
-      if (isle.zone === 'stacks') color.lerp(limestone,smooth(.04,.55,y)*(.6+.45*dune))
+      if (isle.key === 'spires') color.lerp(limestone,smooth(.04,.55,y)*(.6+.45*dune))
+      if (isle.key === 'caldera') {
+        color.lerp(cinder,.72).lerp(basalt,smooth(.32,2.5,y)*(.85+.15*n))
+        color.lerp(fern,smooth(.5,1.6,y)*smooth(6,3,y)*smooth(.31,.8,dune+.24*n))
+      }
+      if (isle.key === 'windmill' || isle.key === 'ruins') {
+        const path = Math.abs(x - 1.7*Math.sin(.42*z) + .33*n)
+        const turf = smooth(.4,1.23,y+.13*n)*(.82+.18*dune)
+        const trail = smooth(-1,3,z)*smooth(1.08,.49,path)
+        color.lerp(isle.key==='windmill' ? spring : fern,turf*(1-.91*trail))
+        color.lerp(moss,.38*turf*(1-trail)*dune)
+        color.multiplyScalar(1 + turf*(1-trail)*(.17*n+.24*fleck))
+      }
+      if (isle.key === 'ribbon') color.lerp(chalk,.75*smooth(.02,.22,y))
+      if (isle.key === 'gardens') color.lerp(shell,(.65+.35*dune)*smooth(.01,.13,y))
       let mask = 99
       for (const p of patches) {
         const dx = x - p.x, dz = z - p.z
@@ -74,6 +98,7 @@ function* terrain(isle: Place) {
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3))
   geo.computeVertexNormals()
   const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }))
+  mesh.castShadow = isle.key==='caldera' || isle.key==='windmill'
   mesh.receiveShadow = true
   return mesh
 }
@@ -86,6 +111,7 @@ function scatter(isle: Island) {
   const tint = new THREE.Color()
   function stone(x: number, z: number, r: number, y: number, top: number, color: number) {
     const base = new THREE.Color(color)
+    if (isle.key==='caldera') base.lerp(basalt,.8)
     const spin = random() * Math.PI * 2
     const c = Math.cos(spin) * r, s = Math.sin(spin) * r
     for (let i = 0; i < pos.count; i++) {
@@ -101,6 +127,22 @@ function scatter(isle: Island) {
     const { x, z, radius: r, top } = rock
     stone(x, z, r, -.21, top + .23, 0xb7a58c)
     stone(x + r * .61, z + r * .35, r * .59, -.29, top * .7, 0x9d988b)
+  }
+  // Wildflowers collect on grassy contours, leaving the mill and the
+  // approach to the temple clear. Reuse the pebble batch for the small heads.
+  if (isle.key==='windmill' || isle.key==='ruins') {
+    for (let i=0;i<1800;i++) {
+      const x=random()*40-20, z=random()*32-16
+      if (x*x+z*z<56 || (z>0 && Math.abs(x-1.7*Math.sin(.42*z))<1.3)) continue
+      const patch=noise(.54*x,.54*z)+.47*noise(.16*x,.16*z)
+      const y=isle.height(x,z)
+      if (patch<.08 || y<.83) continue
+      const size=.12+.24*random()
+      stone(x,z,size,y-.05,size*.75,patch>.5 ? 0x78943c : 0x99b84b)
+      if (patch>.34 && random()<.48) {
+        stone(x,z,.077,y+size*.66,.084,random()<.45 ? 0xffbf35 : 0xfff6d8)
+      }
+    }
   }
   for (let i = 0; i < isle.radius * 26; i++) {
     const x = (random() * 2 - 1) * isle.radius, z = (random() * 2 - 1) * isle.radius
@@ -133,7 +175,11 @@ function* build(isle: Place, root: THREE.Group) {
   else {
     root.add(scatter(isle))
     yield
-    if (isle.zone === 'stacks') root.add(createStacks(isle))
+    if (isle.key === 'spires') root.add(createStacks(isle))
+    if (isle.key === 'caldera') root.add(createBasalt(isle))
+    if (isle.key === 'windmill') root.add(createWindmill(isle))
+    if (isle.key === 'ruins') root.add(createRuins(isle))
+    if (isle.key === 'wreck') root.add(createShipwreck(isle))
     if (isle.zone === 'mangroves') root.add(createMangroves(isle))
   }
   if (isle.pier) {
@@ -148,7 +194,7 @@ function* build(isle: Place, root: THREE.Group) {
     yield
   }
   isle.coral = []
-  const reef = createReef(isle.seed, isle.radius, isle.height, isle.coral, isle.zone === 'coral')
+  const reef = createReef(isle.seed, isle.radius, isle.height, isle.coral, isle.key === 'gardens')
   reef.traverse(part => {
     if (!(part instanceof THREE.Mesh)) return
     const points = part.geometry.getAttribute('position')
@@ -170,16 +216,10 @@ function free(group: THREE.Group) {
 
 export function createWorld(scene: THREE.Scene) {
   const loaded = new Map<string, { island: Place; root: THREE.Group; work?: Generator }>()
-  const near: Place[] = []
-  const habitat: Place[] = []
 
   function stream(p: Point, range: number, immediate = false) {
-    near.length = 0
-    habitat.length = 0
     for (const island of worldPlaces) {
       const d = Math.hypot(island.x-p.x,island.z-p.z) - island.radius
-      if (d < 12) near.push(island)
-      if (d < 140) habitat.push(island)
       if (island.landmark === 'dolphins' || d > range+22 || loaded.has(island.key)) continue
       const root = new THREE.Group()
       root.position.set(island.x,0,island.z)
@@ -212,5 +252,5 @@ export function createWorld(scene: THREE.Scene) {
       for (const part of root.children) part.userData.update?.(time,night)
     }
   }
-  return { stream, near, habitat, animate }
+  return { stream, animate }
 }

@@ -40,7 +40,7 @@ export function createAtlas(ship:()=>Vessel, waypoint:()=>Waypoint|undefined,
   }
   const overview = () => bounds(width,height,false)[0]
   const origin = {x:0,z:0}
-  const closeUp = () => Math.min(width,height)/85
+  const closeUp = () => Math.min(width,height)/74
 
   function mode(real:boolean, center:Point=view, scale?:number) {
     if (real && !detail) overviewScale=view.scale

@@ -61,10 +61,12 @@ function* relief(p:Place, density:number) {
       cover = Math.max(cover,smooth(1.4,.72,(u*u+v*v)/(g.scale*g.scale)+.38*n)*smooth(.06,.32,h))
     }
     const stone = p.zone==='stacks'
+    if (p.key==='ruins' || p.key==='windmill') cover=Math.max(cover,.84*smooth(.34,1.37,h))
+    const volcanic = p.key==='caldera' ? .63+.24*smooth(0,8,h) : 1
     const sand = 1-cover
-    data[k]   = (255*sand+(stone ? 146 : 92)*cover)*light
-    data[k+1] = (227*sand+(stone ? 144 : 155)*cover)*light
-    data[k+2] = (168*sand+(stone ? 127 : 99)*cover)*light
+    data[k]   = (255*sand+(stone ? 146 : 92)*cover)*light*volcanic
+    data[k+1] = ((p.key==='gardens' ? 188 : 227)*sand+(stone ? 144 : 155)*cover)*light*volcanic
+    data[k+2] = ((p.key==='ribbon' ? 206 : 168)*sand+(stone ? 127 : 99)*cover)*light
     data[k+3] = 255
   }
   ctx.putImageData(image,0,0)
@@ -125,9 +127,51 @@ function sea(ctx:Context, texture:CanvasPattern, v:View, w:number, h:number) {
 }
 
 function chartDetails(ctx:Context,p:Place,scale:number) {
-  if (scale<1.3) return
+  if (scale<.6) return
   ctx.save()
   ctx.scale(scale,scale)
+  if (p.key==='windmill' || p.key==='ruins' || p.key==='wreck') {
+    ctx.save()
+    const factor=clamp(1.85/scale,1,2)
+    ctx.scale(factor,factor)
+    if (p.key==='windmill') {
+      ctx.fillStyle='#ac5137'
+      ctx.beginPath()
+      ctx.arc(0,0,3.33,0,tau)
+      ctx.fill()
+      ctx.fillStyle='#fff0cd'
+      ctx.rotate(.68)
+      for (let i=0;i<4;i++) {
+        ctx.fillRect(-1.08,0,1.54,5.25)
+        ctx.rotate(tau/4)
+      }
+    } else if (p.key==='ruins') {
+      ctx.beginPath()
+      ctx.arc(0,0,5,0,tau)
+      ctx.fillStyle='#237376'
+      ctx.fill()
+      ctx.lineWidth=1.3
+      ctx.strokeStyle='#edd69d'
+      ctx.stroke()
+      ctx.beginPath()
+      for (let i=0;i<16;i++) {
+        const r=i%2 ? 1.35 : i%4 ? 3.1 : 4.6
+        ctx.lineTo(Math.cos(tau*i/16)*r,Math.sin(tau*i/16)*r)
+      }
+      ctx.fillStyle='#ffdfa2'
+      ctx.fill()
+    } else {
+      ctx.rotate(-.13)
+      ctx.fillStyle='#794332'
+      ctx.beginPath()
+      ctx.ellipse(0,0,5.4,1.65,0,0,tau)
+      ctx.fill()
+      ctx.fillStyle='#e0ad74'
+      for (let x=-3;x<=2;x+=1.25) ctx.fillRect(x,-1.6,.48,3.2)
+    }
+    ctx.restore()
+  }
+  if (scale<1.3) { ctx.restore();return }
   if (p.pier) {
     ctx.fillStyle='#91694b'
     ctx.fillRect(p.pier.x-.82,p.pier.z-.87,1.64,4.81)

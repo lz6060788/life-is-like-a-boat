@@ -8,6 +8,8 @@ const grass = palette(0x166957, 0x238575, 0x327b57, 0x21635e, 0x43996d)
 const stone = palette(0x8b9395, 0xa9a891, 0x828b85, 0xc3af91, 0x6b838c)
 const coral = palette(0xe9796b, 0xce6096, 0xa25993, 0xff9363, 0x9f679f)
 const ochre = new THREE.Color(0xe86e35)
+const plates = palette(0xff866d,0xf45574,0xf89357,0xd9629c,0xbf77bf)
+const rim = new THREE.Color(0xffe6b9)
 
 /** One indexed mesh per island. Only the submerged shelf is colonised. */
 export function createReef(
@@ -20,7 +22,7 @@ export function createReef(
   const count = Math.min(28, Math.round(radius * (0.37 + 0.005 * radius))) + (coralBank ? 12 : 0)
   // The largest patch has 75 tufts × 5 blades × 5 vertices, two rocks with
   // corals and a starfish. Avoid growing large JS arrays while sailing.
-  const positions = new Float32Array(count * 2000 * 3)
+  const positions = new Float32Array(count * (coralBank ? 3000 : 2000) * 3)
   const colors = new Float32Array(positions.length)
   const faces: number[] = []
   let cursor = 0
@@ -111,6 +113,24 @@ export function createReef(
     }
   }
 
+  // Layers of scalloped table corals on the pink bank. The pale growing
+  // edge and darker underside separate each plate through refracted water.
+  function table(x:number,y:number,z:number,r:number,tint:THREE.Color) {
+    const edge = tint.clone().lerp(rim,.58)
+    const start = random()*tau
+    const center = vertex(x,y,z,tint,.67)
+    const n = 12
+    for (let i=0;i<n;i++) {
+      const a = start+tau*i/n, d = r*(.81+.27*random())
+      const u = Math.cos(a)*d, v = Math.sin(a)*d
+      const rise = d*(.26+.12*random())
+      const k = vertex(x+u*.86,y+rise-.03,z+v*.86,tint,1.18)
+      vertex(x+u,y+rise,z+v,edge,1.17)
+      const j = i===n-1 ? center+1 : k+2
+      faces.push(center,j,k,k,j,j+1,k,j+1,k+1)
+    }
+  }
+
   const centers: { x: number, z: number }[] = []
   for (let tries = 0; tries < count * 24 && centers.length < count; tries++) {
     const x = (2 * random() - 1) * radius, z = (2 * random() - 1) * radius
@@ -131,6 +151,20 @@ export function createReef(
       const v = (random() + random() - 1) * width * (1 - 0.67 * t * t) + 0.5 * Math.sin(u)
       const px = x + dx * u - dz * v, pz = z + dz * u + dx * v, py = height(px, pz)
       if (submerged(py)) tuft(px, py, pz, Math.min(-py - 0.24, 0.34 + random() * 0.45))
+    }
+    if (coralBank) {
+      const hue = pick(plates)
+      for (let i=0;i<15;i++) {
+        const a = i*2.4, r = Math.sqrt(i)*.55
+        const px = x+Math.cos(a)*r, pz = z+Math.sin(a)*r
+        const floor = height(px,pz)
+        if (floor>-.91 || floor<-3.1) continue
+        const h = Math.min(-.72,floor+.65-.16*r)
+        const size = .44+random()*.42
+        rock(px,floor,pz,Math.max(size*.7,(h-floor)*1.8))
+        table(px,h,pz,size,hue)
+        table(px+.16,h+.16,pz-.13,size*.6,i%3 ? hue : pick(plates))
+      }
     }
     const tint = pick(coral), stones = rocky ? 6 : 2
     for (let i = 0; i < stones; i++) {
