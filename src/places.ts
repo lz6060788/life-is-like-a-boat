@@ -60,7 +60,10 @@ export const worldPlaces: Place[] = [
 ]
 
 export function regionAt(x:number,z:number) {
-  for (const w of wonders) if (Math.hypot(x-w.x,z-w.z)<(w.key==='falls'?6:w.span*.48)) return w.label
+  for (const w of wonders) {
+    if(w.key==='falls' && Math.hypot(x-w.boat.x,z-w.boat.z)<8) return w.label
+    if(Math.hypot(x-w.x,z-w.z)<(w.key==='falls'?6:w.span*.48)) return w.label
+  }
   let label = '深蓝外洋', closest = 68
   for (const p of worldPlaces) {
     const d = Math.hypot(x-p.x,z-p.z)

@@ -209,8 +209,8 @@ function* build(isle: Place, root: THREE.Group) {
     yield
   }
   isle.coral = []
-  // These two sculptures include their own coral gardens and clearings.
-  if (isle.key==='temple' || isle.key==='whalefall') return
+  // These sculptures include their own coral gardens and clearings.
+  if (banks.includes(isle) && isle.key!=='bluehole') return
   const reef = createReef(isle.seed, isle.radius, isle.height, isle.coral, isle.key === 'gardens')
   reef.traverse(part => {
     if (!(part instanceof THREE.Mesh)) return

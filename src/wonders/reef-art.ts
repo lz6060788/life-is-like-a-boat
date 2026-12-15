@@ -3,7 +3,9 @@ import { randomFrom } from '../noise.ts'
 import type { Place } from '../places.ts'
 import { motes, sculpture, V } from './model.ts'
 import { submergedY } from './banks.ts'
-import { crystalReef, forest, sandfall } from './shelves.ts'
+import { crystalReef } from './crystals.ts'
+import { forest } from './forest.ts'
+import { sandfall } from './sandfall.ts'
 import { temple } from './temple.ts'
 import { whalefall } from './whalefall.ts'
 
@@ -12,6 +14,27 @@ type Model=ReturnType<typeof sculpture>
 
 function garden(m:Model,p:Place) {
   const rand=randomFrom(p.seed)
+  // Stepped ledges descending inside the shaft. Use the same shear and
+  // foreshortening as the lip so the rock strata follow the cavity.
+  for(let layer=0;layer<3;layer++) {
+    for(let i=0;i<46;i++) {
+      const a=(i+layer*.4)*Math.PI/23
+      if(sin(5*a+layer)+.72*cos(9*a)<-.71) continue
+      const r=11.48-layer*1.31+.54*sin(3*a)+rand()*.54
+      const z=sin(a)*r*.91,x=cos(a)*r-.13*z
+      const top=-1.43-layer*1.36-.72*rand()
+      if(p.height(x,z)>top-.08) continue
+      const ridge=.94+rand()*.59
+      const u=new V(x,top-1.41,z)
+      m.rod(new V(x,Math.min(-9,p.height(x,z)-.2),z),u,ridge,ridge*.96,0x334567)
+      m.pebble(u,ridge,1.62,1.48,layer===0?0x888b68:0x3c5d79,-a)
+      if(i%3===0) for(let k=0;k<4;k++) {
+        const size=.77-k*.12
+        const v=new V(x-.71*cos(a+k*.4),top-.31-k*.18,z-.71*sin(a+k*.4))
+        m.pebble(v,size,.134,size*.81,i%2?0xff8542:0xec4b8e,a)
+      }
+    }
+  }
   for(let i=0;i<142;i++) {
     const a=i*2.4, r=11.5+rand()*5
     if(cos(4*a)+.6*sin(7*a)<-.61) continue

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { banks, wonders } from '../src/wonders/banks.ts'
-import { worldPlaces } from '../src/places.ts'
+import { regionAt, worldPlaces } from '../src/places.ts'
 import { depthSampler } from '../src/wildlife/habitat.ts'
 import { waterfall } from '../src/wonders/falls.ts'
 import { reefArt } from '../src/wonders/reef-art.ts'
@@ -23,7 +23,10 @@ test('the new shelves submerge completely, vanish before tile edges and leave de
     }
   }
   assert.ok(visible<.016*800*600,visible)
-  for(const w of wonders) assert.ok(depth(w.boat.x,w.boat.z)>1.5,w.key)
+  for(const w of wonders) {
+    assert.ok(depth(w.boat.x,w.boat.z)>1.5,w.key)
+    assert.equal(regionAt(w.boat.x,w.boat.z),w.label)
+  }
 })
 
 test('the court and whale have room on the seabed at sailing scale',()=>{

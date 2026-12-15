@@ -30,8 +30,8 @@ function temple(x:number,z:number) {
   return -(3.5+.13*noise(.42*x,.29*z)+10*smooth(21.5,33,r+noise(.2*x,.19*z)*1.6))
 }
 function fumaroles(x:number,z:number) {
-  const r=Math.hypot(x+z*.53,z*1.12)
-  return -(2.99+.32*noise(x*.32,z*.29)+10*smooth(4,14,r+noise(x*.26,z*.31)))
+  const r=Math.hypot(x+z*.23,z*1.13)
+  return -(3.15+.15*noise(x*.32,z*.29)+10*smooth(13,21,r+noise(x*.26,z*.31)))
 }
 function forest(x:number,z:number) {
   const r=Math.hypot(.87*x,1.42*(z-.48*x-2*sinBend(x)))
@@ -57,10 +57,10 @@ export const banks = [
   bank('temple','海底神殿',342,99,37,temple),
   bank('kelp','巨藻森林',-322,41,32,forest),
   bank('sandfall','海底沙瀑',211,239,33,sandfall),
-  bank('crystals','水晶礁群',crystals.x,crystals.z,22,fumaroles),
+  bank('crystals','水晶礁群',crystals.x,crystals.z,28,fumaroles),
 ]
 
-const spans:Record<string,number>={bluehole:54,temple:54,whalefall:61,kelp:43}
+const spans:Record<string,number>={bluehole:48,temple:54,whalefall:61,kelp:39,crystals:36}
 export const wonders = [
   ...banks.map(({key,label,x,z})=>{
     const span=spans[key]??33
