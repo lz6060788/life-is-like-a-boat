@@ -34,7 +34,6 @@ const basalt = new THREE.Color('#635862')
 const cinder = new THREE.Color('#9d826e')
 const shell = new THREE.Color('#ffd1ba')
 const chalk = new THREE.Color('#fff4d7')
-const seaweed = new THREE.Color('#647e51')
 
 const scenery = [...worldPlaces,...banks]
 
@@ -64,7 +63,6 @@ function* terrain(isle: Place) {
         const basin=smooth(22,11,r+2*n)
         color.lerp(limestone,.7).multiplyScalar(1-basin*(.38+.12*n))
       }
-      if (isle.key==='kelp') color.lerp(seaweed,.56+.42*noise(x*.29,z*.31))
       if (isle.key==='sandfall') {
         const edge=channel(x,z)
         const chute=smooth(-6,-1,edge)*smooth(4,1,edge)*smooth(12,7,Math.abs(x))

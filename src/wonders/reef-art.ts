@@ -3,8 +3,6 @@ import { randomFrom } from '../noise.ts'
 import type { Place } from '../places.ts'
 import { motes, sculpture, V } from './model.ts'
 import { submergedY } from './banks.ts'
-import { crystalReef } from './crystals.ts'
-import { forest } from './forest.ts'
 import { sandfall } from './sandfall.ts'
 import { temple } from './temple.ts'
 import { whalefall } from './whalefall.ts'
@@ -59,8 +57,6 @@ function garden(m:Model,p:Place) {
 export function reefArt(place:Place) {
   if(place.key==='temple') return temple(place)
   if(place.key==='whalefall') return whalefall(place)
-  if(place.key==='crystals') return crystalReef(place)
-  if(place.key==='kelp') return forest(place)
   if(place.key==='sandfall') return sandfall(place)
   const group=new THREE.Group(), m=sculpture()
   garden(m,place)

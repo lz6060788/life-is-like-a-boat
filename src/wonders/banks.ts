@@ -8,7 +8,6 @@ export function submergedY(y:number) {
 }
 
 export const hole = { x:227, z:-175 }
-export const crystals = { x:-279, z:176 }
 function sinkhole(x:number,z:number) {
   const r = Math.hypot(x+.13*z,1.1*z)
   const shelf = noise(x*.12,z*.12)
@@ -29,14 +28,6 @@ function temple(x:number,z:number) {
   const r=Math.hypot(x,z)
   return -(3.5+.13*noise(.42*x,.29*z)+10*smooth(21.5,33,r+noise(.2*x,.19*z)*1.6))
 }
-function fumaroles(x:number,z:number) {
-  const r=Math.hypot(x+z*.23,z*1.13)
-  return -(3.15+.15*noise(x*.32,z*.29)+10*smooth(13,21,r+noise(x*.26,z*.31)))
-}
-function forest(x:number,z:number) {
-  const r=Math.hypot(.87*x,1.42*(z-.48*x-2*sinBend(x)))
-  return -(3.64+.58*noise(x*.32,z*.32)+10*smooth(8,19,r+noise(.12*x,.16*z)*1.71))
-}
 const sinBend=(x:number)=>Math.sin(x*.41)
 export function channel(x:number,z:number) {
   return z+.22*x+sinBend(x)*1.36
@@ -55,12 +46,10 @@ export const banks = [
   bank('bluehole','深海蓝洞',hole.x,hole.z,36,sinkhole),
   bank('whalefall','鲸落遗迹',-78,223,48,ossuary),
   bank('temple','海底神殿',342,99,37,temple),
-  bank('kelp','巨藻森林',-322,41,32,forest),
   bank('sandfall','海底沙瀑',211,239,33,sandfall),
-  bank('crystals','水晶礁群',crystals.x,crystals.z,28,fumaroles),
 ]
 
-const spans:Record<string,number>={bluehole:48,temple:54,whalefall:61,kelp:39,crystals:36}
+const spans:Record<string,number>={bluehole:48,temple:54,whalefall:61}
 export const wonders = [
   ...banks.map(({key,label,x,z})=>{
     const span=spans[key]??33

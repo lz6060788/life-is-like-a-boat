@@ -13,7 +13,6 @@ uniform vec2 planes;
 uniform vec2 pixels;
 uniform vec4 hull;
 uniform vec2 sinkhole;
-uniform vec2 crystalBank;
 uniform int eventKind;
 uniform vec4 eventData; // centre xz, local seconds, light-adjusted envelope
 uniform vec3 ghost;
@@ -220,11 +219,6 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   result += reflected*(1.-dusk-night);
 
   if (night>0.) {
-    vec2 reef=p-crystalBank;
-    if(dot(reef,reef)<144.) {
-      float halo=exp(-.033*dot(reef,reef));
-      result+=night*halo*surface*(.58+.21*sin(t*1.35)+.34*caustic)*vec3(.014,.32,.29);
-    }
     if(eventKind==EVENT_METEORS) {
       // Several differently paced streaks reflected on the crests. Only
       // one head is bright at a time and the broken tail cools to blue.
