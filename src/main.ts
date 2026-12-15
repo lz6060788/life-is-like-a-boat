@@ -52,7 +52,7 @@ let b = launch()
 const preview = previewAt(b,query.get('encounter'))
 const wonder = !preview && wonders.find(w=>w.key===query.get('wonder'))
 const departure = wonder ? {...wonder.boat,yaw:0}
-  : demoId ? {x:events[demoId].x,z:events[demoId].z+(demoId==='breach'?19:events[demoId].span*.15),yaw:0}
+  : demoId ? {x:events[demoId].x,z:events[demoId].z+events[demoId].span*.15,yaw:0}
   : !preview && regionalStart(query.get('region'))
 if (departure) Object.assign(b,departure)
 const audio = new SeaAudio()

@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import { breach } from './breach.ts'
 import { baitball } from './baitball.ts'
 import { ternShape } from './terns.ts'
 import { phantom } from './phantom.ts'
@@ -59,13 +58,13 @@ function flight(root:THREE.Group):Pose {
 
 function actor(id:Moment['id']) {
   const root=new THREE.Group()
-  const models={breach,flight,baitball,vent,phantom}
+  const models={flight,baitball,vent,phantom}
   const pose=Object.hasOwn(models,id) ? models[id as keyof typeof models](root) : null
   if(pose) return {id,root,pose}
 }
 
-// Use the swimming pass so that a diving whale does not turn into a shoal
-// or generate a shoreline. Only allocate the current event's models.
+// Keep moving models out of the seabed depth pass to avoid generating
+// a shoreline. Only allocate the current event's models.
 export function createPageant() {
   const scene=new THREE.Scene()
   const key=new THREE.DirectionalLight(), sky=new THREE.HemisphereLight()

@@ -12,25 +12,6 @@ import { Daylight } from '../src/daylight.ts'
 const depth=depthSampler([...worldPlaces,...banks])
 const boat={...launch(),x:-185,z:-82}
 
-test('the three whales travel separately, with two different jumps and a surface dive',()=>{
-  const cast=createPageant(), light=new Daylight('day')
-  light.hold(12)
-  const p=sampleEvent('breach')
-  function at(age) {
-    const scene=cast({...p,age},boat,light)
-    const animals=scene.children.find(o=>o.isGroup).children.filter(o=>!o.isInstancedMesh)
-    assert.equal(animals.length,3)
-    assert.equal(new Set(animals.map(a=>a.geometry)).size,3)
-    return animals.map(a=>a.position.clone())
-  }
-  const high=at(8.5), low=at(12.3)
-  assert.ok(high[0].y>3.5 && high[1].y<0 && high[2].y<0)
-  assert.ok(low[0].y<0 && low[1].y>1 && low[1].y<2 && low[2].y<0)
-  assert.ok(high[0].distanceTo(high[2])>15 && low[1].distanceTo(low[2])>15)
-  assert.ok(at(events.breach.seconds).every(a=>a.y<-10))
-  assert.deepEqual(at(8.5),high)
-})
-
 test('sardine columns gather from open sea and separate before diving out of sight',()=>{
   const cast=createPageant(), light=new Daylight('day')
   light.hold(12)
@@ -82,11 +63,11 @@ test('the geyser boils, erupts, falls back, then clears after a smaller burst',(
 
 test('animal events require room and their batches are released after the last pass',()=>{
   const cast=createPageant(), light=new Daylight('day')
-  for(const id of ['breach','baitball','flight','vent','phantom']) {
+  for(const id of ['baitball','flight','vent','phantom']) {
     light.hold(events[id].light==='moon'?22:12)
     const p=sampleEvent(id)
     assert.ok(events[id].area(p,depth,0))
-    if(id==='breach'||id==='baitball') assert.equal(events[id].area(p,()=>1,0),false)
+    if(id==='baitball') assert.equal(events[id].area(p,()=>1,0),false)
     let disposed=false
     const scene=cast(p,boat,light)
     scene.traverse(m=>{

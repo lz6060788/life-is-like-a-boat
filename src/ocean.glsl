@@ -16,8 +16,6 @@ uniform vec2 sinkhole;
 uniform vec2 crystalBank;
 uniform int eventKind;
 uniform vec4 eventData; // centre xz, local seconds, light-adjusted envelope
-uniform vec4 contacts[6]; // splash centres, age, impact energy
-uniform vec4 podShade[2];
 uniform vec3 ghost;
 uniform vec2 course;
 uniform vec3 phases; // dawn, sunset, moonlight
@@ -185,13 +183,6 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
     float shape=passingShadow(offset+normal*.53,eventData.z);
     result*=1.-.58*eventData.w*shape*openWater;
   }
-  if(eventKind==EVENT_BREACH) {
-    for(int i=0;i<2;i++){
-      vec4 shade=podShade[i];
-      vec2 delta=(offset-shade.xy+vec2(1.4,-1.)+.43*normal)/shade.z;
-      result*=1.-.31*shade.w*eventData.w*exp(-.05*dot(delta,delta));
-    }
-  }
   float surface = 1.;
   if (hasAnimals) result = swimmers(result,ray,d,surface);
   moving *= surface;
@@ -290,17 +281,6 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   float foam = edge * (.27 + .45 * grains) * (1.-.38*night)
     + line * .72 + .14 * exp(-crest * 7.) * grains;
   foam += .13 * (1. - smoothstep(.0,.36,rim)) * (grains + caustic);
-  if(eventKind==EVENT_BREACH) {
-    float spray=0.;
-    for(int i=0;i<6;i++) {
-      vec4 hit=contacts[i];
-      if(hit.z<=0. || hit.z>5.4 || hit.w<=0.) continue;
-      vec2 rel=offset-hit.xy+.27*normal;
-      rel*=i<2 ? vec2(.75,1.) : i<4 ? vec2(1.,.82) : vec2(.95,.87);
-      spray+=wash(length(rel)+.41*(grains-.5),hit.z,hit.w,grains+.4*caustic);
-    }
-    foam+=spray*moving*eventData.w;
-  }
   if(eventKind==EVENT_VENT) {
     float age=eventData.z;
     float r=length(offset+.18*normal)+.23*(grains-.5);
