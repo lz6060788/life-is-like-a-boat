@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { banks, submergedY, wonders } from '../src/wonders/banks.ts'
 import { regionAt, worldPlaces } from '../src/places.ts'
 import { depthSampler } from '../src/wildlife/habitat.ts'
+import { sailingLimit } from '../src/sea-bounds.ts'
 import { waterfall } from '../src/wonders/falls.ts'
 import { reefArt } from '../src/wonders/reef-art.ts'
 
@@ -27,6 +28,22 @@ test('the new shelves submerge completely, vanish before tile edges and leave de
     assert.ok(depth(w.boat.x,w.boat.z)>1.5,w.key)
     assert.equal(regionAt(w.boat.x,w.boat.z),w.label)
   }
+})
+
+test('the whole city lies in the open ocean inside the sailing limits',()=>{
+  const city=banks.find(b=>b.key==='atlantis')
+  assert.ok(Math.abs(city.x)+city.radius<sailingLimit.x)
+  assert.ok(Math.abs(city.z)+city.radius<sailingLimit.z)
+  for(const place of worldPlaces) {
+    // Even the square tiles containing the surrounding shallows are far away.
+    const dx=Math.max(0,Math.abs(city.x-place.x)-place.radius)
+    const dz=Math.max(0,Math.abs(city.z-place.z)-place.radius)
+    assert.ok(Math.hypot(dx,dz)>city.radius+90,place.label)
+  }
+  for(const other of banks) if(other!==city) {
+    assert.ok(Math.hypot(city.x-other.x,city.z-other.z)>city.radius+other.radius+25,other.key)
+  }
+  assert.equal(depthSampler([...worldPlaces,...banks])(325,158),13)
 })
 
 test('the city and whale have room on the seabed at sailing scale',()=>{

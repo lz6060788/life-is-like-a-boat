@@ -8,7 +8,7 @@ export function submergedY(y:number) {
 }
 
 export const hole = { x:227, z:-175 }
-export const city = { x:325, z:158, radius:62 }
+export const city = { x:107, z:-233, radius:62 }
 function sinkhole(x:number,z:number) {
   const r = Math.hypot(x+.13*z,1.1*z)
   const shelf = noise(x*.12,z*.12)
