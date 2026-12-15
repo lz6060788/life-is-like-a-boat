@@ -52,7 +52,7 @@ let b = launch()
 const preview = previewAt(b,query.get('encounter'))
 const wonder = !preview && wonders.find(w=>w.key===query.get('wonder'))
 const departure = wonder ? {...wonder.boat,yaw:0}
-  : demoId ? {x:events[demoId].x,z:events[demoId].z+events[demoId].span*.15,yaw:0}
+  : demoId ? {x:events[demoId].x,z:events[demoId].z+(demoId==='breach'?19:events[demoId].span*.15),yaw:0}
   : !preview && regionalStart(query.get('region'))
 if (departure) Object.assign(b,departure)
 const audio = new SeaAudio()
@@ -155,6 +155,7 @@ function loop(now: number) {
   boat.animate(time, speed, b.spin * .6, daylight.phases.z)
   wake.update(b,time,daylight.phases.z)
 
+  if (overview && ui.zoom!==zoom) overview=undefined
   zoom = lerp(zoom,ui.zoom,1-Math.exp(-dt*6.5))
   const track = sailing ? 1 : smooth(1,.52,zoom)
   const follow = 1 - Math.exp(-dt * (sailing ? 2.2 : 4.6))

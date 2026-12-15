@@ -11,6 +11,52 @@ import { Daylight } from '../src/daylight.ts'
 
 const depth=depthSampler([...worldPlaces,...banks])
 const boat={...launch(),x:-185,z:-82}
+
+test('the three whales travel separately, with two different jumps and a surface dive',()=>{
+  const cast=createPageant(), light=new Daylight('day')
+  light.hold(12)
+  const p=sampleEvent('breach')
+  function at(age) {
+    const scene=cast({...p,age},boat,light)
+    const animals=scene.children.find(o=>o.isGroup).children.filter(o=>!o.isInstancedMesh)
+    assert.equal(animals.length,3)
+    assert.equal(new Set(animals.map(a=>a.geometry)).size,3)
+    return animals.map(a=>a.position.clone())
+  }
+  const high=at(8.5), low=at(12.3)
+  assert.ok(high[0].y>3.5 && high[1].y<0 && high[2].y<0)
+  assert.ok(low[0].y<0 && low[1].y>1 && low[1].y<2 && low[2].y<0)
+  assert.ok(high[0].distanceTo(high[2])>15 && low[1].distanceTo(low[2])>15)
+  assert.ok(at(events.breach.seconds).every(a=>a.y<-10))
+  assert.deepEqual(at(8.5),high)
+})
+
+test('sardine columns gather from open sea and separate before diving out of sight',()=>{
+  const cast=createPageant(), light=new Daylight('day')
+  light.hold(12)
+  function sample(age) {
+    const scene=cast({...sampleEvent('baitball'),age},boat,light)
+    const group=scene.children.find(o=>o.isGroup)
+    const fish=group.children[0], data=fish.instanceMatrix.array
+    let visible=0, sum=0
+    for(let i=0;i<fish.count;i++) {
+      const k=i*16
+      assert.ok(data[k+13]<0)
+      if(data[k+13]<-6) continue
+      visible++
+      sum+=Math.hypot(data[k+12],data[k+14])
+    }
+    return {visible,radius:sum/Math.max(visible,1)}
+  }
+  assert.equal(sample(0).visible,0)
+  const early=sample(4), middle=sample(15), late=sample(28)
+  assert.ok(middle.visible>1000)
+  assert.ok(early.radius>2*middle.radius && late.radius>2*middle.radius)
+  assert.ok(sample(30).visible<late.visible)
+  assert.equal(sample(events.baitball.seconds).visible,0)
+  assert.deepEqual(sample(15),middle)
+})
+
 test('animal events require room and their batches are released after the last pass',()=>{
   const cast=createPageant(), light=new Daylight('day')
   for(const id of ['breach','baitball','flight','vent','phantom']) {

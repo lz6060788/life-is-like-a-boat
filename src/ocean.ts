@@ -3,6 +3,7 @@ import oceanShader from './ocean.glsl?raw'
 import { createReflections } from './reflections'
 import { hash, lerp, smooth } from './noise'
 import { crystals, hole } from './wonders/banks'
+import { breachWater } from './wildlife/breach'
 import { eventIds, strength, type Moment } from './events'
 
 // Seamless noise and two derivatives of the surface height in RG, broad variation
@@ -58,7 +59,10 @@ export function createOcean(renderer: THREE.WebGLRenderer, camera: THREE.Perspec
     samples: Math.min(2, renderer.capabilities.maxSamples),
   })
   const map = waterTexture()
+  const pod=breachWater()
   const uniforms = {
+    contacts: { value:pod.contacts },
+    podShade: { value:pod.shadows },
     sceneColor: { value: target.texture }, sceneDepth: { value: target.depthTexture },
     animalColor: { value: animals.texture }, animalDepth: { value: animals.depthTexture },
     hasAnimals: { value: false },
@@ -100,6 +104,9 @@ export function createOcean(renderer: THREE.WebGLRenderer, camera: THREE.Perspec
       uniforms.eventKind.value=event ? eventIds.indexOf(event.id)+1 : 0
       if(event) uniforms.eventData.value.set(event.x,event.z,event.age,strength(event,phases.z))
       else uniforms.eventData.value.set(0,0,0,0)
+      if(event?.id==='breach') pod.update(event.age,{
+        x:boat.position.x-event.x,z:boat.position.z-event.z,
+      })
       renderer.setRenderTarget(target)
       renderer.render(scene, camera)
       uniforms.hasAnimals.value = swimmers !== null

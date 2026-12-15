@@ -16,6 +16,8 @@ uniform vec2 sinkhole;
 uniform vec2 crystalBank;
 uniform int eventKind;
 uniform vec4 eventData; // centre xz, local seconds, light-adjusted envelope
+uniform vec4 contacts[6]; // splash centres, age, impact energy
+uniform vec4 podShade[2];
 uniform vec3 phases; // dawn, sunset, moonlight
 varying vec2 vUv;
 
@@ -97,6 +99,17 @@ float passingShadow(vec2 p, float t) {
   return 1.-smoothstep(.69,1.24,min(min(body,tail),min(fin,fluke)));
 }
 
+// The wave spreads beyond the whitewater and outlasts airborne spray.
+float wash(float r,float age,float size,float frothiness) {
+  float fade=smoothstep(0.,.32,age)*(1.-smoothstep(.48,5.4,age));
+  float crest=r-1.45*size-age*(1.44+.42*size);
+  float rim=exp(-5.6*abs(crest))+.43*exp(-8.3*abs(crest+.82));
+  float swell=exp(-.54*abs(crest))*(.24+.17*cos(crest*7.6));
+  float whitewater=(1.-smoothstep(1.3*size,3.5*size+.63*age,r))
+      *(1.-smoothstep(.5,4.65,age))*(.36+frothiness);
+  return size*fade*((rim+swell)*(.15+.78*frothiness)+whitewater);
+}
+
 vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   float t = clock;
   float dawn = phases.x, dusk = phases.y, night = phases.z;
@@ -166,6 +179,13 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   if(eventKind==EVENT_LEVIATHAN) {
     float shape=passingShadow(offset+normal*.53,eventData.z);
     result*=1.-.58*eventData.w*shape*openWater;
+  }
+  if(eventKind==EVENT_BREACH) {
+    for(int i=0;i<2;i++){
+      vec4 shade=podShade[i];
+      vec2 delta=(offset-shade.xy+vec2(1.4,-1.)+.43*normal)/shade.z;
+      result*=1.-.31*shade.w*eventData.w*exp(-.05*dot(delta,delta));
+    }
   }
   float surface = 1.;
   if (hasAnimals) result = swimmers(result,ray,d,surface);
@@ -265,6 +285,17 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   float foam = edge * (.27 + .45 * grains) * (1.-.38*night)
     + line * .72 + .14 * exp(-crest * 7.) * grains;
   foam += .13 * (1. - smoothstep(.0,.36,rim)) * (grains + caustic);
+  if(eventKind==EVENT_BREACH) {
+    float spray=0.;
+    for(int i=0;i<6;i++) {
+      vec4 hit=contacts[i];
+      if(hit.z<=0. || hit.z>5.4 || hit.w<=0.) continue;
+      vec2 rel=offset-hit.xy+.27*normal;
+      rel*=i<2 ? vec2(.75,1.) : i<4 ? vec2(1.,.82) : vec2(.95,.87);
+      spray+=wash(length(rel)+.41*(grains-.5),hit.z,hit.w,grains+.4*caustic);
+    }
+    foam+=spray*moving*eventData.w;
+  }
   result = mix(result, foamLight, saturate01(foam));
   // Contact shade at the actual waterline follows the yaw of the boat.
   vec2 local = mat2(hull.w,hull.z,-hull.z,hull.w) * (p - hull.xy);

@@ -1,102 +1,19 @@
 import * as THREE from 'three'
-import { humpback } from './whale.ts'
+import { breach } from './breach.ts'
+import { baitball } from './baitball.ts'
 import { ternShape } from './terns.ts'
 import { phantom } from './phantom.ts'
-import { clamp, smooth, randomFrom } from '../noise.ts'
+import { smooth } from '../noise.ts'
 import { motes } from '../wonders/model.ts'
 import { strength, type Moment } from '../events.ts'
 import type { Daylight } from '../daylight.ts'
 import type { Point } from '../archipelago.ts'
 
-const {sin,cos,PI}=Math
+const {sin,cos}=Math
 type Pose=(age:number,fade:number,hull:Point,light:Daylight)=>void
 
 // Sample by local age, not frame count. A map visit can interrupt a pass at
 // any time and resume the exact same pose without simulating skipped frames.
-function breach(root:THREE.Group):Pose {
-  const rand=randomFrom(313)
-  const pod=[[-8,-8,.74,5.4],[1,-14,.57,8.2],[9,-6,.68,11.7]].map(([x,z,size,peak])=>{
-    const whale=humpback(rand)
-    whale.mesh.scale.setScalar(size)
-    const shade=new THREE.Mesh(whale.mesh.geometry,new THREE.MeshBasicMaterial({
-      color:0x04233b,side:THREE.DoubleSide,transparent:true,
-    }))
-    shade.matrixAutoUpdate=false
-    shade.frustumCulled=false
-    root.add(whale.mesh,shade)
-    return {x,z,peak,whale,shade}
-  })
-  const spray=motes(330,0xd6faff)
-  root.add(spray.mesh)
-  return (t,fade,hull,light)=>{
-    const {axis}=light.light
-    for(const {x,z,peak,whale,shade} of pod) {
-      const u=t-peak, px=x+4.55*u
-      shade.visible=whale.mesh.visible=Math.abs(u)<2.6
-      if(!whale.mesh.visible) continue
-      whale.swim(3+.86*u)
-      // Pitch down through re-entry while rolling onto the pale flank.
-      const clearance=smooth(5,12,Math.hypot(hull.x-px,hull.z-z))
-      whale.mesh.position.set(px,Math.max(-16,3.36-4.9*u*u)-14*(1-clearance*fade),z)
-      whale.mesh.rotation.set(.89+.67*sin(1.5*u),.13,-.1-.83*clamp(u,-1.2,1.2),'YZX')
-      whale.mesh.updateMatrix()
-      shade.material.opacity=.54*smooth(-1.7,2.8,whale.mesh.position.y)
-      shade.visible=shade.material.opacity>.002
-      shade.matrix.set(1,-axis.x/axis.y,0,0, 0,.001,0,-.14, 0,-axis.z/axis.y,1,0, 0,0,0,1)
-        .multiply(whale.mesh.matrix)
-      shade.matrixWorldNeedsUpdate=true
-    }
-    spray.animate(t,(o,i,time)=>{
-      const {x,z,peak}=pod[Math.floor(i/110)]
-      const a=i*2.4, launch=i%4===0
-      const u=time-peak-(launch?-1.36:.64)
-      const cx=x+(launch?-5:5)
-      const strength=fade*smooth(4,10,Math.hypot(hull.x-cx,hull.z-z))
-      const age=clamp(u,0,3.5), s=sin(i*61.7)
-      const r=1.32+age*1.96+.41*s+.32*sin(i*38.91)
-      const lift=Math.max(0,age*(5.57+1.91*s-4.91*age))
-      o.position.set(cx+cos(a)*r*1.37,.06+lift,z+sin(a)*r)
-      o.rotation.y=-a
-      const k=strength*(launch?.93:1.24)*smooth(0,.12,u)*smooth(3.3,.72,u)*(.8+.2*s)
-      o.scale.set(.21*k,(.09+.18*lift)*k,(.4+.11*age)*k)
-    })
-  }
-}
-
-function baitball(root:THREE.Group):Pose {
-  // One draw call, including the forked tail and the dark dorsal surface.
-  const geometry=new THREE.BufferGeometry()
-  geometry.setAttribute('position',new THREE.Float32BufferAttribute([
-    1,0,0, 0,.24,0, 0,0,.15, 0,-.22,0, 0,0,-.15, -.9,0,0,
-    -1.34,.33,0, -1.2,0,0, -1.34,-.33,0,
-  ],3))
-  geometry.setIndex([0,1,2,0,2,3,0,3,4,0,4,1,5,2,1,5,3,2,5,4,3,5,1,4,5,6,7,5,7,8])
-  const fish=motes(480,0xffffff,geometry)
-  fish.mesh.material.side=THREE.DoubleSide
-  root.add(fish.mesh)
-  const random=randomFrom(815)
-  const school=Array.from({length:fish.mesh.count},()=>({
-    ring:random(),phase:random()*PI*2,u:random()-.5,s:.21+random()*.13,
-  }))
-  const color=new THREE.Color()
-  return (t,fade,hull)=>{
-    fish.animate(t,(o,i)=>{
-      const {ring,phase,u,s}=school[i]
-      const a=phase+t*(.88+.18*ring)+sin(t*.53+ring*2)*.4
-      const r=2.1+ring*5.18+u+.74*sin(3*a-.7*t)+.55*sin(t*.78)+3*(1-fade)
-      const x=cos(a)*r, z=sin(a)*r*.84-1.1
-      const avoid=smooth(3.6,.7,Math.hypot(x-hull.x,z-hull.z))
-      const dive=(1-fade)*9+.76+2.2*ring+u+.37*sin(a*2+t)+avoid*2.3
-      o.position.set(x,-dive,z)
-      o.rotation.y=-a-PI*.5+.18*sin(14*t+i)
-      o.scale.setScalar(s)
-      const flash=Math.max(0,cos(2*a+ring*3-t*1.85+u*2))**4
-      fish.mesh.setColorAt(i,color.setHex(0xcfeaff).multiplyScalar(.27+.12*sin(i)+flash*1.76))
-    })
-    fish.mesh.instanceColor!.needsUpdate=true
-  }
-}
-
 function flight(root:THREE.Group):Pose {
   const {nodes,faces}=ternShape()
   const count=13
