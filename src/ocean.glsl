@@ -13,6 +13,7 @@ uniform vec2 planes;
 uniform vec2 pixels;
 uniform vec4 hull;
 uniform vec2 sinkhole;
+uniform vec2 crystalBank;
 uniform int eventKind;
 uniform vec4 eventData; // centre xz, local seconds, light-adjusted envelope
 uniform vec3 phases; // dawn, sunset, moonlight
@@ -81,6 +82,21 @@ float plankton(vec2 p, float t, float pixelScale) {
   return pulse*(1.-smoothstep(.05,.1+footprint,length(uv)))*(.13/footprint);
 }
 
+// Diffuse silhouette only. At this depth neither the hide nor the spine
+// breaks the surface. The bend travels back along the narrowing tail.
+float passingShadow(vec2 p, float t) {
+  vec2 a=mat2(.978,.208,-.208,.978)*p;
+  a.x-=(t-14.)*4.84;
+  a.y+=sin(t*1.38+.18*a.x)*mix(.71,4.31,1.-smoothstep(-28.,0.,a.x));
+  float u=a.x;
+  a.y=abs(a.y);
+  float body=length((a-vec2(5.,0.))/vec2(21.,6.1));
+  float tail=length((a+vec2(13.,0.))/vec2(16.,2.44));
+  float fin=length(vec2((u-7.+a.y*.68)/3.16,(a.y-6.)/9.36));
+  float fluke=length(vec2((u+24.+a.y*.71)/2.12,(a.y-2.)/7.82));
+  return 1.-smoothstep(.69,1.24,min(min(body,tail),min(fin,fluke)));
+}
+
 vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   float t = clock;
   float dawn = phases.x, dusk = phases.y, night = phases.z;
@@ -144,6 +160,10 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   result += (1. - openWater) * smoothstep(1.8,3.5,d) * shade * vec3(.01,.043,.056);
   result += .022 * vec3(.76,1.,1.) * caustic * bay * (1. - openWater);
   float moving = smoothstep(0.,.7,d);
+  if(eventKind==EVENT_LEVIATHAN) {
+    float shape=passingShadow(offset+normal*.53,eventData.z);
+    result*=1.-.58*eventData.w*shape*openWater;
+  }
   float surface = 1.;
   if (hasAnimals) result = swimmers(result,ray,d,surface);
   moving *= surface;
@@ -181,6 +201,26 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   result += reflected*(1.-dusk-night);
 
   if (night>0.) {
+    vec2 reef=p-crystalBank;
+    if(dot(reef,reef)<144.) {
+      float halo=exp(-.033*dot(reef,reef));
+      result+=night*halo*surface*(.58+.21*sin(t*1.35)+.34*caustic)*vec3(.014,.32,.29);
+    }
+    if(eventKind==EVENT_METEORS) {
+      // Several differently paced streaks reflected on the crests. Only
+      // one head is bright at a time and the broken tail cools to blue.
+      float epoch=floor(eventData.z/3.9);
+      vec3 h=scatter(vec2(epoch,8.));
+      float u=mod(eventData.z,3.9)*(.65+.41*h.z);
+      vec2 a=offset+.41*normal-vec2(38.*(h.x-.5),22.*(h.y-.51));
+      a=mat2(.80,-.60,.60,.80)*a;
+      a.x-=38.*(u-.52);
+      float streak=exp(-7.5*abs(a.y)-.165*abs(a.x))*(1.-smoothstep(0.,.6,a.x));
+      float star=exp(-2.78*length(a));
+      float halo=exp(-.73*length(a));
+      result+=eventData.w*surface*moving*smoothstep(.0,.17,u)*(1.-smoothstep(.73,1.44,u))
+        *(vec3(1.,1.,.87)*star+vec3(.45,.78,1.)*(streak*1.47+.46*halo))*(.59+.77*lake);
+    }
     // A long, broken column of silver. Only the wavelets facing the moon
     // catch its brightest light. The wider penumbra fades near the camera.
     float across = path/span + .061*normal.x + .025*curl.x;
@@ -294,13 +334,14 @@ vec3 weather(vec3 rgb,vec2 p,float depth,float px) {
   float t=eventData.z;
   vec2 a=p-eventData.xy;
   vec2 q=a-vec2(1.,.19)*(t-(eventKind==EVENT_CLOUD?18.:28.))*1.53;
+  if(eventKind==EVENT_PHANTOM) q=vec2(a.x-2.56*(t-18.5),(a.y+.21*a.x+6.)*2.71);
   if (eventKind==EVENT_FOG) q.y*=1.74;
   float clouds=.65*seaNoise(q*.004)+.35*seaNoise(q*.013+vec2(0.,t*.002));
   float field=(1.-smoothstep(10.,57.,length(q)+17.*(.5-clouds)))*eventData.w;
   float shade=smoothstep(.14,.71,clouds)*field;
   if(eventKind==EVENT_CLOUD) return rgb*(1.-shade*vec3(.28,.22,.14));
   vec3 mist=mix(vec3(.76,.878,.89),vec3(.18,.32,.44),phases.z);
-  if(eventKind==EVENT_FOG) {
+  if(eventKind==EVENT_FOG || eventKind==EVENT_PHANTOM) {
     float strands=seaNoise(q*vec2(.006,.036)+vec2(.007*t,0.));
     return mix(rgb,mist,field*smoothstep(.16,.68,clouds*.7+.3*strands)*.74);
   }
@@ -346,7 +387,7 @@ void main() {
     float surface = 1.;
     if (hasAnimals) color = swimmers(color,ray,depth,surface);
   }
-  if(eventKind==EVENT_RAIN || eventKind==EVENT_CLOUD || eventKind==EVENT_FOG)
+  if(eventKind==EVENT_RAIN || eventKind==EVENT_CLOUD || eventKind==EVENT_FOG || eventKind==EVENT_PHANTOM)
     color=weather(color,p,depth,pixelScale);
   float vignette = dot(screen * vec2(.83, .78), screen * vec2(.83, .78));
   color = color * (1.036 - .096 * vignette) + vec3(.006,.007,.012);

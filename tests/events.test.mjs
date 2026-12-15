@@ -13,7 +13,8 @@ const depth=depthSampler([...worldPlaces,...banks])
 const boat={...launch(),x:-185,z:-82}
 test('animal events require room and their batches are released after the last pass',()=>{
   const cast=createPageant(), light=new Daylight('day')
-  for(const id of ['breach','baitball','flight','vent']) {
+  for(const id of ['breach','baitball','flight','vent','phantom']) {
+    light.hold(events[id].light==='moon'?22:12)
     const p=sampleEvent(id)
     assert.ok(events[id].area(p,depth,0))
     if(id==='breach'||id==='baitball') assert.equal(events[id].area(p,()=>1,0),false)
@@ -36,6 +37,7 @@ test('events respect pause, darkness, approach clearance, resets and the wildlif
   const e=createEvents(depth,randomFrom(104))
   for(const id of eventIds) {
     const spec=events[id], p=sampleEvent(id)
+    assert.ok(spec.area(p,depth,0),id)
     assert.ok(depth(p.x,p.z+.15*spec.span)>1.3,id)
     const night=Number(spec.light==='moon')
     assert.equal(strength(p,night),1,id)
@@ -55,22 +57,28 @@ test('events respect pause, darkness, approach clearance, resets and the wildlif
 })
 
 test('at least two thirds of a long sailing day stays free of new events, with no back-to-back repeats',()=>{
-  const e=createEvents(depth,randomFrom(655))
-  let end=-Infinity,last,count=0,active=0
-  for(let t=0;t<14400;t++) {
-    const before=e.current
-    e.update(1,boat,Number(t%720>430),false)
-    if(before&&!e.current) end=t
-    if(e.current) {
-      active++
-      if(!before) {
-        assert.notEqual(e.current.id,last)
-        assert.ok(t-end>=76)
-        last=e.current.id
-        count++
+  const seen=new Set()
+  for(const id of eventIds) {
+    const e=createEvents(depth,randomFrom(655))
+    const vessel={...launch(),...sampleEvent(id)}
+    let end=-Infinity,last,count=0,active=0
+    for(let t=0;t<14400;t++) {
+      const before=e.current
+      e.update(1,vessel,Number(t%720>430),false)
+      if(before&&!e.current) end=t
+      if(e.current) {
+        active++
+        if(!before) {
+          assert.notEqual(e.current.id,last)
+          assert.ok(t-end>=76)
+          last=e.current.id
+          seen.add(last)
+          count++
+        }
       }
     }
+    assert.ok(count>=10)
+    assert.ok(active/14400<1/3,active/14400)
   }
-  assert.ok(count>=10)
-  assert.ok(active/14400<1/3,active/14400)
+  assert.deepEqual(seen,new Set(eventIds))
 })

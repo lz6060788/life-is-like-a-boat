@@ -8,6 +8,7 @@ export function submergedY(y:number) {
 }
 
 export const hole = { x:227, z:-175 }
+export const crystals = { x:-279, z:176 }
 function sinkhole(x:number,z:number) {
   const r = Math.hypot(x+.13*z,1.1*z)
   const shelf = noise(x*.12,z*.12)
@@ -26,6 +27,10 @@ function ossuary(x:number,z:number) {
 function temple(x:number,z:number) {
   const r=Math.hypot(x,z+.21*x)
   return -(3.12+.21*noise(.42*x,.29*z)+10*smooth(9,20,r+noise(.2*x,.19*z)*1.9))
+}
+function fumaroles(x:number,z:number) {
+  const r=Math.hypot(x+z*.53,z*1.12)
+  return -(2.99+.32*noise(x*.32,z*.29)+10*smooth(4,14,r+noise(x*.26,z*.31)))
 }
 function forest(x:number,z:number) {
   const r=Math.hypot(.87*x,1.42*(z-.48*x-2*sinBend(x)))
@@ -51,6 +56,7 @@ export const banks = [
   bank('temple','海底神殿',337,84,25,temple),
   bank('kelp','巨藻森林',-322,41,32,forest),
   bank('sandfall','海底沙瀑',211,239,33,sandfall),
+  bank('crystals','水晶礁群',crystals.x,crystals.z,22,fumaroles),
 ]
 
 export const wonders = [

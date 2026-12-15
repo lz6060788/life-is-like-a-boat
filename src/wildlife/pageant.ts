@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { humpback } from './whale.ts'
 import { ternShape } from './terns.ts'
+import { phantom } from './phantom.ts'
 import { clamp, smooth, randomFrom } from '../noise.ts'
 import { motes } from '../wonders/model.ts'
 import { strength, type Moment } from '../events.ts'
@@ -166,8 +167,8 @@ function vent(root:THREE.Group):Pose {
 
 function actor(id:Moment['id']) {
   const root=new THREE.Group()
-  const pose=id==='breach'?breach(root):id==='flight'?flight(root):id==='baitball'?baitball(root)
-    :id==='vent'?vent(root):null
+  const models={breach,flight,baitball,vent,phantom}
+  const pose=Object.hasOwn(models,id) ? models[id as keyof typeof models](root) : null
   if(pose) return {id,root,pose}
 }
 

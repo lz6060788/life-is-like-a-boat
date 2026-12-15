@@ -22,7 +22,7 @@ test('the new shelves submerge completely, vanish before tile edges and leave de
       }
     }
   }
-  assert.ok(visible<.018*800*600,visible)
+  assert.ok(visible<.01*800*600,visible)
   for(const w of wonders) assert.ok(depth(w.x,w.z+w.span*.22)>1.5,w.key)
 })
 

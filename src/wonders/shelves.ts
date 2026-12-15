@@ -5,6 +5,31 @@ import { channel, submergedY } from './banks.ts'
 import { sculpture, V, motes } from './model.ts'
 
 const {sin,cos,PI}=Math
+export function crystalReef(place:Place) {
+  const m=sculpture(), random=randomFrom(48)
+  for(const [x,z,h] of [[-5.4,3,1.69],[1,-2,2.51],[3.1,-3.5,1.52],[-.9,.6,2.03],[-2.7,1.84,1.26]]) {
+    const floor=place.height(x,z)
+    m.pebble(new V(x,floor,z),h*.94,.72,h*.67,0x343b53,x)
+    const lean=random()*PI*2
+    for(let i=0;i<8;i++) {
+      const a=i*2.4+lean, r=Math.sqrt(i)*.49
+      const base=new V(x+r*cos(a),floor,z+r*sin(a))
+      const length=h*(1-.36*r)+.45*random()
+      const reach=length*(.4+.57*random())
+      const tip=new V(base.x+reach*cos(a),Math.min(-.46,floor+length),base.z+reach*sin(a))
+      const neck=base.clone().lerp(tip,.68)
+      const width=(.39+.39*random())*(1-.34*r)
+      m.rod(base,neck,width,width*.91,i%3?0x13baba:0x6487d7,6)
+      m.rod(neck,tip,width*.91,0,i%3?0x9bffe5:0xc5edff,6)
+    }
+  }
+  const mesh=m.mesh()
+  mesh.userData.update=(t:number,night:number)=>{
+    mesh.material.emissive.setHex(0x0c665b).multiplyScalar(night*(.88+.18*sin(1.35*t)))
+  }
+  return mesh
+}
+
 export function temple() {
   const m=sculpture()
   const marble=0xf1d9a7,sandstone=0xb49a75,shadow=0x554d4c

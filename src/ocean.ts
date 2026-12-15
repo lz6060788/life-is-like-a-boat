@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import oceanShader from './ocean.glsl?raw'
 import { createReflections } from './reflections'
 import { hash, lerp, smooth } from './noise'
-import { hole } from './wonders/banks'
+import { crystals, hole } from './wonders/banks'
 import { eventIds, strength, type Moment } from './events'
 
 // Seamless noise and two derivatives of the surface height in RG, broad variation
@@ -68,6 +68,7 @@ export function createOcean(renderer: THREE.WebGLRenderer, camera: THREE.Perspec
     planes: { value: new THREE.Vector2() }, pixels: { value: new THREE.Vector2() },
     hull: { value: new THREE.Vector4() },
     sinkhole: { value: new THREE.Vector2(hole.x,hole.z) },
+    crystalBank: { value: new THREE.Vector2(crystals.x,crystals.z) },
     eventKind: { value: 0 },
     eventData: { value: new THREE.Vector4() },
   }
