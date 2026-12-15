@@ -4,6 +4,7 @@ import { createReflections } from './reflections'
 import { hash, lerp, smooth } from './noise'
 import { crystals, hole } from './wonders/banks'
 import { breachWater } from './wildlife/breach'
+import { heading, phantomPass } from './wildlife/phantom'
 import { eventIds, strength, type Moment } from './events'
 
 // Seamless noise and two derivatives of the surface height in RG, broad variation
@@ -61,6 +62,8 @@ export function createOcean(renderer: THREE.WebGLRenderer, camera: THREE.Perspec
   const map = waterTexture()
   const pod=breachWater()
   const uniforms = {
+    ghost: { value:new THREE.Vector3() },
+    course: { value:new THREE.Vector2(Math.cos(heading),Math.sin(heading)) },
     contacts: { value:pod.contacts },
     podShade: { value:pod.shadows },
     sceneColor: { value: target.texture }, sceneDepth: { value: target.depthTexture },
@@ -107,6 +110,10 @@ export function createOcean(renderer: THREE.WebGLRenderer, camera: THREE.Perspec
       if(event?.id==='breach') pod.update(event.age,{
         x:boat.position.x-event.x,z:boat.position.z-event.z,
       })
+      if(event?.id==='phantom') {
+        const {x,z,clear}=phantomPass(event.age,{x:boat.position.x-event.x,z:boat.position.z-event.z})
+        uniforms.ghost.value.set(x,z,clear)
+      }
       renderer.setRenderTarget(target)
       renderer.render(scene, camera)
       uniforms.hasAnimals.value = swimmers !== null

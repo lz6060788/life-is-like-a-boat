@@ -18,10 +18,15 @@ uniform int eventKind;
 uniform vec4 eventData; // centre xz, local seconds, light-adjusted envelope
 uniform vec4 contacts[6]; // splash centres, age, impact energy
 uniform vec4 podShade[2];
+uniform vec3 ghost;
+uniform vec2 course;
 uniform vec3 phases; // dawn, sunset, moonlight
 varying vec2 vUv;
 
 float saturate01(float x){ return clamp(x, 0., 1.); }
+vec2 ghostLocal(vec2 offset) {
+  return mat2(course.x,course.y,-course.y,course.x)*(offset-ghost.xy);
+}
 
 float distanceFromCamera(float z) {
   return (planes.x * planes.y) / (planes.y + (planes.x - planes.y) * z);
@@ -308,6 +313,17 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   result += foamLight * (1. - smoothstep(.0,.10,lap)) * grains * cap * .83;
   float wake = 1. - texture2D(sceneColor, vUv).a;
   result = mix(result, foamLight*vec3(.93,1.,1.), wake * surface);
+  if(eventKind==EVENT_PHANTOM){
+    vec2 a=ghostLocal(offset)+.48*normal+.22*curl;
+    float veil=eventData.w*ghost.z*moving;
+    float astern=1.-smoothstep(0.,21.,abs(a.x+8.));
+    float track=abs(a.y)-2.1+.27*min(a.x,0.);
+    float trail=exp(-2.12*abs(track))*astern;
+    float glow=exp(-.008*a.x*a.x-.055*a.y*a.y);
+    float lamp=exp(-.83*abs(a.x+7.8)-.31*abs(a.y-3.));
+    result+=veil*(vec3(.045,.56,.51)*(.32*glow+.65*trail)
+        +vec3(1.,.58,.21)*lamp)*(.33+grains+.26*normal.y+.46*caustic);
+  }
   if (night>.32) {
     float glow = smoothstep(.32,.94,night)*surface;
     // Only breaking crests and disturbances light up. Leave quiet troughs dark.
@@ -377,7 +393,7 @@ vec3 weather(vec3 rgb,vec2 p,float depth,float px) {
   float t=eventData.z;
   vec2 a=p-eventData.xy;
   vec2 q=a-vec2(1.,.19)*(t-(eventKind==EVENT_CLOUD?18.:28.))*1.53;
-  if(eventKind==EVENT_PHANTOM) q=vec2(a.x-2.56*(t-18.5),(a.y+.21*a.x+6.)*2.71);
+  if(eventKind==EVENT_PHANTOM) q=ghostLocal(a)*vec2(1.,2.35);
   if (eventKind==EVENT_FOG) q.y*=1.74;
   float clouds=.65*seaNoise(q*.004)+.35*seaNoise(q*.013+vec2(0.,t*.002));
   float field=(1.-smoothstep(10.,57.,length(q)+17.*(.5-clouds)))*eventData.w;
@@ -386,6 +402,7 @@ vec3 weather(vec3 rgb,vec2 p,float depth,float px) {
   vec3 mist=mix(vec3(.76,.878,.89),vec3(.18,.32,.44),phases.z);
   if(eventKind==EVENT_FOG || eventKind==EVENT_PHANTOM) {
     float strands=seaNoise(q*vec2(.006,.036)+vec2(.007*t,0.));
+    if(eventKind==EVENT_PHANTOM) field*=.32+.68*smoothstep(5.,21.,length(q));
     return mix(rgb,mist,field*smoothstep(.16,.68,clouds*.7+.3*strands)*.74);
   }
   rgb=mix(rgb*(1.-shade*vec3(.42,.32,.24)),mist,shade*.18);

@@ -48,7 +48,7 @@ export const events = {
   meteors: {label:'流星之夜',x:61,z:170,span:56,seconds:42,weight:1.4,delay:485,
     light:'moon',area:(p,d)=>d(p.x,p.z)>6},
   phantom: {label:'幽灵帆船',x:-233,z:29,span:46,seconds:37,weight:1,delay:925,
-    light:'moon',area:(p,d,v)=>p.x< -100 && v<3.4 && openWater(p,d,60,24,7)},
+    light:'moon',area:(p,d,v)=>p.x< -100 && v<3.4 && openWater(p,d,60,31,7)},
 } satisfies Record<string,SceneSpec>
 
 export type EventId=keyof typeof events

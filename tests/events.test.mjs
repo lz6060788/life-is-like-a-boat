@@ -132,3 +132,19 @@ test('at least two thirds of a long sailing day stays free of new events, with n
   }
   assert.deepEqual(seen,new Set(eventIds))
 })
+
+test('the ghost follows a continuous course and dissolves near a passing boat',()=>{
+  const cast=createPageant(), p=sampleEvent('phantom'), light=new Daylight('night')
+  light.hold(22)
+  function view(age,hull=boat) {
+    const scene=cast({...p,age},hull,light)
+    const ship=scene.children.find(o=>o.isGroup).children[0]
+    return {visible:ship.visible,position:ship.position.clone()}
+  }
+  const entry=view(0), middle=view(18.5), exit=view(37)
+  assert.ok(!entry.visible && middle.visible && !exit.visible)
+  assert.ok(entry.position.x<middle.position.x && middle.position.x<exit.position.x)
+  const near={x:p.x+middle.position.x,z:p.z+middle.position.z}
+  assert.ok(!view(18.5,near).visible)
+  assert.deepEqual(view(18.5),middle)
+})
