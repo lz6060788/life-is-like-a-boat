@@ -96,6 +96,13 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   vec2 wave = slope(twist * p * vec2(.071,.11) + flow * 1.71 + curl * .007);
   vec2 fine = slope(p * vec2(.125,.23) - flow * 2.4 + .008 * wave);
   vec2 normal = longwave * .60 + curl * .45 + wave * .34 + fine * .26;
+  vec2 offset=p-eventData.xy;
+  float calm=0.;
+  if(eventKind==EVENT_MIRROR) {
+    calm=eventData.w*(1.-smoothstep(17.,49.,length(offset)+6.*(lake-.5)));
+    normal*=1.-.93*calm;
+    longwave*=1.-.89*calm;
+  }
   // Invert submergedY for optical depth.
   float d = depth > .72 ? .72 + (depth - .72) / .28 : max(depth, 0.);
   vec2 uv = vUv + normal * min(.105, .067 * d) / (pixels * pixelScale);
@@ -240,6 +247,42 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
     float power = glow*(breaking+trail*.70);
     float sparks = plankton(p+.11*longwave,t,pixelScale);
     vec3 blue = mix(vec3(.006,.4,.90),vec3(.055,1.,.77),grains);
+    if(eventKind==EVENT_BLOOM) {
+      // Light only the steep side of swells. The bow and fresh wake
+      // continue to excite plankton even in the darker troughs.
+      float patch=eventData.w*(1.-smoothstep(8.,34.,length(offset)+8.*(lake-.5)));
+      float cresting=smoothstep(.08,.69,curl.y+.41*wave.y+.51*longwave.y);
+      float disturbance=exp(-abs(gunwale)*3.2)*cap+trail;
+      power+=glow*patch*(.13+.94*cresting+1.3*disturbance)*(.3+wind);
+      result+=glow*patch*vec3(.002,.07,.19)*(.46+cresting);
+    }
+    if(eventKind==EVENT_RIVER) {
+      // A winding cold current with a diffuse core and discrete blooms
+      // below the surface. Parallax and refraction separate it from foam.
+      vec2 a=twist*(offset+ray.xz*2.1+normal*.21);
+      float bend=5.3*sin(.157*a.x)+1.35*sin(.39*a.x);
+      float width=2.1+3.3*lake;
+      float band=exp(-pow(abs(a.y-bend)/width,2.));
+      float eddy=exp(-pow(abs(a.y-bend-6.*sin(.21*a.x))/2.35,2.));
+      float light=glow*eventData.w*smoothstep(1.,4.,d)*(1.-smoothstep(17.,45.,abs(a.x)));
+      vec2 drift=a-vec2(.54*eventData.z,0.);
+      float clusters=seaNoise(.044*drift);
+      float star=plankton(.47*drift,t*.51,.47*pixelScale);
+      vec3 hue=mix(vec3(.32,.14,.94),vec3(.01,.94,.92),smoothstep(.2,.72,clusters));
+      result+=light*(band+.48*eddy)*(hue*(.11+.21*clusters+.33*star)+vec3(.7,1.,1.)*star*.66);
+    }
+    if(calm>0.) {
+      vec2 a=offset-vec2(6.,-6.)+vec2(.26*curl.x,.47*wave.y+.23*longwave.y);
+      float radius=length(a*vec2(1.,.86));
+      float disk=1.-smoothstep(2.86,3.24,radius);
+      float sheen=exp(-.19*abs(a.x))*exp(-.047*abs(a.y));
+      float broken=1.-smoothstep(0.,.42,wake);
+      vec3 still=vec3(.014,.071,.153)+vec3(.15,.33,.45)*sheen;
+      still+=vec3(.72,.85,.94)*(disk*.82+.22*exp(-.25*radius));
+      still+=.04*vec3(.56,.91,1.)*plankton(p*.15,t*.14,pixelScale*.15);
+      result=mix(result,still,calm*openWater*surface*broken*smoothstep(.92,1.8,ellipse)*.92);
+      power*=1.-calm*(1.-trail);
+    }
     result += blue*power*(.34+.7*grains)+vec3(.42,1.,1.)*sparks*power*1.44;
   }
   return result;

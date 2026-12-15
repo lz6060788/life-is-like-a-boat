@@ -24,6 +24,12 @@ export const events = {
     light:'any',area:p=>p.z<0 || p.x< -100},
   fog: {label:'海雾漂移',x:-169,z:66,span:72,seconds:69,sample:31,weight:2,delay:110,
     light:'any',area:p=>p.x< -65},
+  bloom: {label:'蓝眼泪',x:141,z:128,span:48,seconds:47,sample:18,weight:4,delay:84,
+    light:'moon',area:(p,depth)=>p.z>25 && depth(p.x,p.z)>1},
+  river: {label:'海底星河',x:72,z:216,span:57,seconds:52,sample:15,weight:2,delay:186,
+    light:'moon',area:(p,depth)=>p.z>85 && depth(p.x,p.z)>5},
+  mirror: {label:'月光镜海',x:267,z:212,span:63,seconds:59,sample:25,weight:2,delay:154,
+    light:'moon',area:(p,depth)=>p.x>0 && depth(p.x,p.z)>8},
 } satisfies Record<string,SceneSpec>
 
 export type EventId=keyof typeof events

@@ -38,7 +38,7 @@ const sky = new THREE.HemisphereLight()
 worldScene.add(sun, sun.target, sky)
 const query = new URLSearchParams(location.search)
 const demoId=eventIds.find(id=>id===query.get('event') && !query.has('encounter') && !query.has('wonder'))
-const daylight = new Daylight(query.get('time') ?? (demoId && String(events[demoId].light)==='moon'?'night':null))
+const daylight = new Daylight(query.get('time') ?? (demoId && events[demoId].light==='moon'?'night':null))
 const mapLight = new Daylight('day')
 
 const boat = createBoat()
@@ -121,7 +121,7 @@ function loop(now: number) {
       const {pitch,distance,near,far}=cameraPose(atlas.view,innerWidth,innerHeight)
       browseTime+=elapsed
       const light=atlas.demo ? mapLight : daylight
-      if(atlas.demo) mapLight.hold(String(events[atlas.demo.id].light)==='moon'?22:12)
+      if(atlas.demo) mapLight.hold(events[atlas.demo.id].light==='moon'?22:12)
       renderView(x,z,pitch,distance,near,far,browseTime,light)
       ocean.render(worldScene,browseTime,boat.root,atlas.demo ? null : wildlife.swimmers,light.phases,atlas.demo)
       refresh=false
