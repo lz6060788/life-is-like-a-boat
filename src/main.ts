@@ -14,6 +14,7 @@ import { regionAt, regionalStart, worldPlaces } from './places'
 import { clamp, lerp, smooth } from './noise'
 import { createAtlas } from './atlas'
 import { cameraFocus, cameraPose, followPose } from './atlas-view'
+import { banks, wonders } from './wonders/banks'
 
 const canvas = document.querySelector<HTMLCanvasElement>('#sea')!
 const loading = document.getElementById('loading')!
@@ -45,12 +46,14 @@ worldScene.add(boat.root, wake.mesh)
 const world = createWorld(worldScene)
 let b = launch()
 const preview = previewAt(b,query.get('encounter'))
-const departure = !preview && regionalStart(query.get('region'))
+const wonder = !preview && wonders.find(w=>w.key===query.get('wonder'))
+const departure = wonder ? {x:wonder.x,z:wonder.z+wonder.span*.22,yaw:0}
+  : !preview && regionalStart(query.get('region'))
 if (departure) Object.assign(b,departure)
 const audio = new SeaAudio()
-const wildlife = createWildlife(worldScene,worldPlaces,preview,undefined,
+const wildlife = createWildlife(worldScene,[...worldPlaces,...banks],preview,undefined,
   (cue,x,z) => audio.cue(cue,x-b.x,z-b.z))
-let zoom = departure ? 1.34 : routeZoom(preview)
+let zoom = wonder ? wonder.span/58 : departure ? 1.34 : routeZoom(preview)
 let sailing = !!(preview || departure), refresh = true
 let focusX = sailing ? b.x : 0, focusZ = sailing ? b.z : 3.6
 const ui = controls(canvas, audio, zoom, daylight, () => { refresh = true }, name => {

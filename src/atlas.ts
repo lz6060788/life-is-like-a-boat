@@ -7,6 +7,7 @@ import type { Vessel } from './sailing'
 import { clamp } from './noise'
 import { seaRadius } from './sea-bounds'
 import { worldPlaces, regionAt } from './places'
+import { wonders } from './wonders/banks'
 
 const el = (id:string) => document.getElementById('atlas-'+id)!
 const button = (id:string) => el(id) as HTMLButtonElement
@@ -109,15 +110,16 @@ export function createAtlas(ship:()=>Vessel, waypoint:()=>Waypoint|undefined,
     e.preventDefault()
     mode(detail,{x:east.valueAsNumber,z:south.valueAsNumber},detail ? view.scale : Math.max(view.scale,Math.min(width,height)/240))
   }
-  function place(label:string, destination:()=>Point) {
+  function place(label:string, destination:()=>Point, span=74) {
     const item=document.createElement('button')
     item.textContent=label
     item.type='button'
-    item.onclick=()=>mode(true,destination())
+    item.onclick=()=>mode(true,destination(),Math.min(width,height)/span)
     el('places').append(item)
   }
   place('我的小船',ship)
   for (const p of worldPlaces) place(p.label,()=>p)
+  for (const w of wonders) place(w.label,()=>w,w.span)
 
   const pointAt=(x:number,y:number)=>project(view,width,height,detail,x,y)
   function zoom(factor:number,x=width/2,y=height/2) {

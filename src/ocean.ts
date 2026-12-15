@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import oceanShader from './ocean.glsl?raw'
 import { createReflections } from './reflections'
 import { hash, lerp, smooth } from './noise'
+import { hole } from './wonders/banks'
 
 // Seamless noise and two derivatives of the surface height in RG, broad variation
 // in B, and a band-limited caustic network in A. Generated once, with mipmaps.
@@ -65,6 +66,7 @@ export function createOcean(renderer: THREE.WebGLRenderer, camera: THREE.Perspec
     rayMatrix: { value: new THREE.Matrix4() },
     planes: { value: new THREE.Vector2() }, pixels: { value: new THREE.Vector2() },
     hull: { value: new THREE.Vector4() },
+    sinkhole: { value: new THREE.Vector2(hole.x,hole.z) },
   }
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms, depthTest: false, depthWrite: false,

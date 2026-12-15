@@ -12,6 +12,7 @@ uniform vec3 eye;
 uniform vec2 planes;
 uniform vec2 pixels;
 uniform vec4 hull;
+uniform vec2 sinkhole;
 uniform vec3 phases; // dawn, sunset, moonlight
 varying vec2 vUv;
 
@@ -90,7 +91,7 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   vec2 wave = slope(twist * p * vec2(.071,.11) + flow * 1.71 + curl * .007);
   vec2 fine = slope(p * vec2(.125,.23) - flow * 2.4 + .008 * wave);
   vec2 normal = longwave * .60 + curl * .45 + wave * .34 + fine * .26;
-  // Invert submergedY in island.ts for optical depth.
+  // Invert submergedY for optical depth.
   float d = depth > .72 ? .72 + (depth - .72) / .28 : max(depth, 0.);
   vec2 uv = vUv + normal * min(.105, .067 * d) / (pixels * pixelScale);
   float occluder = -eye.y - ray.y * viewDepth(uv);
@@ -123,6 +124,9 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   float openWater = smoothstep(3.4, 7.65, d);
   float absorption = mix(1. - .94 * exp(-.57 * d), 1., openWater);
   vec3 result = mix(filtered, sea, absorption);
+  // Only the inner wall of the sinkhole falls away into indigo.
+  float shaft = (1.-smoothstep(9.,14.,length(p-sinkhole)))*smoothstep(3.,10.,d);
+  result = mix(result,vec3(.012,.082,.225)*(.72+.43*lake)*(1.-.65*night),shaft);
   float shade = 1. - smoothstep(.10,.89,bed.g*(1.+.47*warm+1.56*night));
   result *= 1. - (1. - openWater) * bay * .48 * shade;
   result += (1. - openWater) * smoothstep(1.8,3.5,d) * shade * vec3(.01,.043,.056);

@@ -222,7 +222,7 @@ export function createWildlife(scene: THREE.Scene, places: Place[], preview?: Pr
     first = false
     const demo = preview
     preview = undefined
-    if (opening && (!demo || demo==='shoal')) {
+    if (opening && (demo==='shoal' || (!demo && Math.hypot(boat.x,boat.z)<28))) {
       add('shoal',createShoal({ x:-5,z:1.6 },nextSeed(),depth,true))
       return
     }

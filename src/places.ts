@@ -2,6 +2,7 @@ import { makeHome, makeIsland, shelfDepth, shelfMargin, type Island, type Point 
 import { approaches, islands, type IslandId, type Zone } from './regions.ts'
 import { hash, noise } from './noise.ts'
 import { stiltFootprints } from './stilts.ts'
+import { wonders } from './wonders/banks.ts'
 
 export const names = {
   lighthouse: '礁岩灯塔',
@@ -59,6 +60,7 @@ export const worldPlaces: Place[] = [
 ]
 
 export function regionAt(x:number,z:number) {
+  for (const w of wonders) if (Math.hypot(x-w.x,z-w.z)<(w.key==='falls'?6:w.span*.48)) return w.label
   let label = '深蓝外洋', closest = 68
   for (const p of worldPlaces) {
     const d = Math.hypot(x-p.x,z-p.z)

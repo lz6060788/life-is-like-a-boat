@@ -15,6 +15,9 @@ import { createWindmill } from './windmill'
 import { createRuins } from './ruins'
 import { createShipwreck } from './shipwreck'
 import { createBasalt } from './basalt'
+import { banks, submergedY } from './wonders/banks'
+import { reefArt } from './wonders/reef-art'
+import { waterfall } from './wonders/falls'
 
 const soil = new THREE.Color('#fbe8c4')
 const damp = new THREE.Color('#d3bd99')
@@ -31,9 +34,7 @@ const cinder = new THREE.Color('#9d826e')
 const shell = new THREE.Color('#ffd1ba')
 const chalk = new THREE.Color('#fff4d7')
 
-// Compress the submerged portion of the geometry as seen through the water.
-// This keeps steep underwater slopes from occluding the colour gradient.
-const submergedY = (y: number) => y > -.72 ? y : -.72 + (y + .72) * .28
+const scenery = [...worldPlaces,...banks]
 
 function* terrain(isle: Place) {
   const { radius, height } = isle
@@ -169,13 +170,15 @@ function* build(isle: Place, root: THREE.Group) {
   const floor = yield* terrain(isle)
   root.add(floor)
   yield
-  if (isle.landmark === 'lighthouse') root.add(createLighthouse())
+  if (banks.includes(isle)) {
+    root.add(reefArt(isle))
+  } else if (isle.landmark === 'lighthouse') root.add(createLighthouse())
   else if (isle.landmark === 'arch') root.add(createSeaArch())
   else if (isle.landmark === 'village') root.add(createStilts())
   else {
     root.add(scatter(isle))
     yield
-    if (isle.key === 'spires') root.add(createStacks(isle))
+    if (isle.key === 'spires') root.add(createStacks(isle),waterfall())
     if (isle.key === 'caldera') root.add(createBasalt(isle))
     if (isle.key === 'windmill') root.add(createWindmill(isle))
     if (isle.key === 'ruins') root.add(createRuins(isle))
@@ -201,13 +204,14 @@ function* build(isle: Place, root: THREE.Group) {
     for (let k = 0; k < points.count; k++) points.setY(k, submergedY(points.getY(k)))
   })
   root.add(reef)
-  if (isle.pier || (!isle.landmark && isle.seed % 3 === 1)) root.add(createGulls(isle))
+  if (!banks.includes(isle) && (isle.pier || (!isle.landmark && isle.seed % 3 === 1))) root.add(createGulls(isle))
 }
 
 function free(group: THREE.Group) {
   group.removeFromParent()
   group.traverse(o => {
     if (!(o instanceof THREE.Mesh)) return
+    if (o instanceof THREE.InstancedMesh) o.dispose()
     o.geometry.dispose()
     o.customDepthMaterial?.dispose()
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.dispose()
@@ -218,7 +222,7 @@ export function createWorld(scene: THREE.Scene) {
   const loaded = new Map<string, { island: Place; root: THREE.Group; work?: Generator }>()
 
   function stream(p: Point, range: number, immediate = false) {
-    for (const island of worldPlaces) {
+    for (const island of scenery) {
       const d = Math.hypot(island.x-p.x,island.z-p.z) - island.radius
       if (island.landmark === 'dolphins' || d > range+22 || loaded.has(island.key)) continue
       const root = new THREE.Group()
