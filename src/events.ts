@@ -14,7 +14,6 @@ interface SceneSpec extends Point {
   label:string
   span:number
   seconds:number
-  sample:number
   weight:number
   delay:number
   light:'any'|'sun'|'moon'
@@ -24,31 +23,31 @@ interface SceneSpec extends Point {
 // Positions here are for previews only. Sailing encounters are placed once
 // in world space, so the player can sail out of a shower or miss it entirely.
 export const events = {
-  cloud: {label:'云影掠海',x:-126,z:-213,span:83,seconds:38,sample:16,weight:4,delay:40,
+  cloud: {label:'云影掠海',x:-126,z:-213,span:83,seconds:38,weight:4,delay:40,
     light:'sun',area:()=>true},
-  rain: {label:'局部阵雨',x:-219,z:-125,span:77,seconds:55,sample:24,weight:2,delay:92,
+  rain: {label:'局部阵雨',x:-219,z:-125,span:77,seconds:55,weight:2,delay:92,
     light:'any',area:p=>p.z<0 || p.x< -100},
-  fog: {label:'海雾漂移',x:-169,z:66,span:72,seconds:69,sample:31,weight:2,delay:110,
+  fog: {label:'海雾漂移',x:-169,z:66,span:72,seconds:69,weight:2,delay:110,
     light:'any',area:p=>p.x< -65},
-  bloom: {label:'蓝眼泪',x:141,z:128,span:48,seconds:47,sample:18,weight:4,delay:84,
+  bloom: {label:'蓝眼泪',x:141,z:128,span:48,seconds:47,weight:4,delay:84,
     light:'moon',area:(p,depth)=>p.z>25 && depth(p.x,p.z)>1},
-  river: {label:'海底星河',x:72,z:216,span:57,seconds:52,sample:15,weight:2,delay:186,
+  river: {label:'海底星河',x:72,z:216,span:57,seconds:52,weight:2,delay:186,
     light:'moon',area:(p,depth)=>p.z>85 && depth(p.x,p.z)>5},
-  mirror: {label:'月光镜海',x:267,z:212,span:63,seconds:59,sample:25,weight:2,delay:154,
+  mirror: {label:'月光镜海',x:267,z:212,span:63,seconds:59,weight:2,delay:154,
     light:'moon',area:(p,depth)=>p.x>0 && depth(p.x,p.z)>8},
-  breach: {label:'鲸群跃海',x:125,z:-183,span:51,seconds:18,sample:5.25,weight:3,delay:285,
+  breach: {label:'鲸群跃海',x:125,z:-183,span:51,seconds:18,weight:3,delay:285,
     light:'sun',area:(p,d,v)=>p.z< -60 && p.x>0 && v<4 && openWater(p,d,33,21,10)},
-  baitball: {label:'沙丁鱼风暴',x:242,z:34,span:32,seconds:33,sample:13,weight:2,delay:147,
+  baitball: {label:'沙丁鱼风暴',x:242,z:34,span:32,seconds:33,weight:2,delay:147,
     light:'sun',area:(p,d,v)=>p.x>80 && v<4.8 && openWater(p,d,15,15,6)},
-  flight: {label:'候鸟过境',x:-197,z:-75,span:59,seconds:32,sample:15,weight:2,delay:120,
+  flight: {label:'候鸟过境',x:-197,z:-75,span:59,seconds:32,weight:2,delay:120,
     light:'sun',area:p=>p.x< -45},
-  vent: {label:'火山喷泉',x:-231,z:194,span:32,seconds:24,sample:9,weight:9,delay:64,
+  vent: {label:'火山喷泉',x:-231,z:194,span:32,seconds:24,weight:9,delay:64,
     light:'any',area:p=>Math.hypot(p.x+231,p.z-194)<34},
-  leviathan: {label:'巨物经过',x:121,z:-133,span:71,seconds:28,sample:13,weight:1.5,delay:610,
+  leviathan: {label:'巨物经过',x:121,z:-133,span:71,seconds:28,weight:1.5,delay:610,
     light:'any',area:(p,d,v)=>p.z< -74 && p.x>40 && v<4 && openWater(p,d,78,30,10)},
-  meteors: {label:'流星之夜',x:61,z:170,span:56,seconds:42,sample:12.4,weight:1.4,delay:485,
+  meteors: {label:'流星之夜',x:61,z:170,span:56,seconds:42,weight:1.4,delay:485,
     light:'moon',area:(p,d)=>d(p.x,p.z)>6},
-  phantom: {label:'幽灵帆船',x:-233,z:29,span:46,seconds:37,sample:17,weight:1,delay:925,
+  phantom: {label:'幽灵帆船',x:-233,z:29,span:46,seconds:37,weight:1,delay:925,
     light:'moon',area:(p,d,v)=>p.x< -100 && v<3.4 && openWater(p,d,60,24,7)},
 } satisfies Record<string,SceneSpec>
 
@@ -56,8 +55,16 @@ export type EventId=keyof typeof events
 export const eventIds=Object.keys(events) as EventId[]
 export type Moment=Point & {id:EventId,age:number}
 export function sampleEvent(id:EventId):Moment {
-  const {x,z,sample}=events[id]
-  return {id,x,z,age:sample}
+  const {x,z}=events[id]
+  return {id,x,z,age:0}
+}
+
+// Frame the entire passage, including the height of the sails or the jet.
+// The navigation anchor remains on the water at the original world position.
+export function eventFocus(id:EventId):Point {
+  const {x,z}=events[id]
+  const north=id==='phantom' ? 9 : id==='vent' ? 3 : id==='breach' ? 2 : 0
+  return {x,z:z-north}
 }
 export function strength(event:Moment,night:number) {
   const scene:SceneSpec=events[event.id]
@@ -106,7 +113,7 @@ export function createEvents(depth:WaterDepth,random=Math.random) {
     for(const id of options) {
       choice-=events[id].weight
       if(choice>=0) continue
-      active=id==='vent' ? {...sampleEvent(id),age:0} : {id,...p,age:0}
+      active=id==='vent' ? sampleEvent(id) : {id,...p,age:0}
       last=id
       allowed.set(id,clock+events[id].seconds+Math.max(210,events[id].delay)*(1+random()))
       return

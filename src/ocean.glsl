@@ -115,7 +115,10 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   vec2 offset=p-eventData.xy;
   float calm=0.;
   if(eventKind==EVENT_MIRROR) {
-    calm=eventData.w*(1.-smoothstep(17.,49.,length(offset)+6.*(lake-.5)));
+    // A lull opens around the moon and closes from the windward side.
+    float lull=smoothstep(0.,21.,eventData.z)*(1.-smoothstep(36.,59.,eventData.z));
+    float r=length(offset-vec2(6.,-6.))+8.*(lake-.5)+1.5*curl.x;
+    calm=eventData.w*(1.-smoothstep(16.*lull,5.+44.*lull,r));
     normal*=1.-.93*calm;
     longwave*=1.-.89*calm;
   }
@@ -290,7 +293,13 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
     if(eventKind==EVENT_BLOOM) {
       // Light only the steep side of swells. The bow and fresh wake
       // continue to excite plankton even in the darker troughs.
-      float bloomArea=eventData.w*(1.-smoothstep(8.,34.,length(offset)+8.*(lake-.5)));
+      float u=eventData.z;
+      vec2 front=offset-vec2(.32,-.12)*(u-21.);
+      float radius=length(front)+9.*(lake-.5)+4.*(wind-.5);
+      float spread=smoothstep(0.,18.,u);
+      float ebb=smoothstep(29.,47.,u);
+      float bloomArea=eventData.w*(1.-smoothstep(8.*spread,6.+28.*spread,radius))
+          *smoothstep(-8.,3.,radius+10.-42.*ebb);
       float cresting=smoothstep(.08,.69,curl.y+.41*wave.y+.51*longwave.y);
       float disturbance=exp(-abs(gunwale)*3.2)*cap+trail;
       power+=glow*bloomArea*(.13+.94*cresting+1.3*disturbance)*(.3+wind);
@@ -305,6 +314,9 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
       float band=exp(-pow(abs(a.y-bend)/width,2.));
       float eddy=exp(-pow(abs(a.y-bend-6.*sin(.21*a.x))/2.35,2.));
       float light=glow*eventData.w*smoothstep(1.,4.,d)*(1.-smoothstep(17.,45.,abs(a.x)));
+      // The leading and trailing fronts travel along the same current.
+      float front=a.x+4.*(lake-.5)-3.54*(eventData.z-9.);
+      light*=smoothstep(-135.,-108.,front)*(1.-smoothstep(-9.,14.,front));
       vec2 drift=a-vec2(.54*eventData.z,0.);
       float clusters=seaNoise(.044*drift);
       float star=plankton(.47*drift,t*.51,.47*pixelScale);

@@ -109,6 +109,16 @@
     <div id="atlas-cross" aria-hidden="true"></div>
     <div id="atlas-ruler"></div>
     <div id="atlas-tip"></div>
+    <div id="atlas-timeline" role="group" aria-label="事件预览" hidden>
+      <button id="atlas-play" type="button" aria-label="暂停" title="暂停">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+      </button>
+      <input id="atlas-seek" type="range" min="0" step="0.1" value="0" aria-label="事件进度（秒）" title="拖动定位，方向键微调">
+      <span class="atlas-time" aria-hidden="true"><span id="atlas-elapsed"></span> / <span id="atlas-duration"></span> 秒</span>
+      <button id="atlas-replay" type="button" aria-label="从头重播" title="从头重播">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v6h6M4 11a8.2 8.2 0 1 1 1.8 6.3"/></svg>
+      </button>
+    </div>
   </section>
   <dialog id="clock" aria-labelledby="clock-title">
     <form method="dialog">

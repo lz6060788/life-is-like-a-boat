@@ -15,7 +15,7 @@ import { clamp, lerp, smooth } from './noise'
 import { createAtlas } from './atlas'
 import { cameraFocus, cameraPose, followPose } from './atlas-view'
 import { banks, wonders } from './wonders/banks'
-import { createEvents, events, eventIds } from './events'
+import { createEvents, eventFocus, events, eventIds } from './events'
 import { createPageant } from './wildlife/pageant'
 
 const canvas = document.querySelector<HTMLCanvasElement>('#sea')!
@@ -63,7 +63,7 @@ const pageant=createPageant()
 encounters.reset(demoId)
 let zoom = wonder ? Math.max(39,wonder.span)/58 : demoId ? events[demoId].span/58 : departure ? 1.34 : routeZoom(preview)
 let sailing = !!(preview || departure), refresh = true
-let overview = wonder || undefined
+let overview = wonder || (demoId && eventFocus(demoId))
 let focusX = overview?.x ?? (sailing ? b.x : 0), focusZ = overview?.z ?? (sailing ? b.z : 3.6)
 const ui = controls(canvas, audio, zoom, daylight, () => { refresh = true }, name => {
   overview=undefined
@@ -123,12 +123,13 @@ function loop(now: number) {
     if (atlas.detail) {
       const {x,z}=atlas.view
       const {pitch,distance,near,far}=cameraPose(atlas.view,innerWidth,innerHeight)
-      browseTime+=elapsed
+      if (!atlas.demo) browseTime+=elapsed
+      const frameTime=atlas.demo?.age ?? browseTime
       const light=atlas.demo ? mapLight : daylight
       if(atlas.demo) mapLight.hold(events[atlas.demo.id].light==='moon'?22:12)
-      renderView(x,z,pitch,distance,near,far,browseTime,light)
+      renderView(x,z,pitch,distance,near,far,frameTime,light)
       const cast=pageant(atlas.demo,b,light)
-      ocean.render(worldScene,browseTime,boat.root,atlas.demo ? cast : wildlife.swimmers,light.phases,atlas.demo)
+      ocean.render(worldScene,frameTime,boat.root,atlas.demo ? cast : wildlife.swimmers,light.phases,atlas.demo)
       refresh=false
     }
     return
@@ -163,6 +164,7 @@ function loop(now: number) {
   const center = cameraFocus({x:focusX,z:focusZ},camera.aspect,pitch,distance)
   renderView(center.x,center.z,pitch,distance,distance*.3,distance*2.4+40,time,daylight)
   encounters.update(dt,b,daylight.phases.z,wildlife.busy)
+  if (demoId && !encounters.current) overview=undefined
   wildlife.update(dt,b,daylight,encounters.reserved)
   ui.show(b, speed, regionAt(b.x, b.z))
   const cast=pageant(encounters.current,b,daylight)

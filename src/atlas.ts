@@ -8,7 +8,7 @@ import { clamp } from './noise'
 import { seaRadius } from './sea-bounds'
 import { worldPlaces, regionAt } from './places'
 import { wonders } from './wonders/banks'
-import { events, eventIds, sampleEvent, type EventId, type Moment } from './events'
+import { eventFocus, events, eventIds, sampleEvent, type EventId, type Moment } from './events'
 
 const el = (id:string) => document.getElementById('atlas-'+id)!
 const button = (id:string) => el(id) as HTMLButtonElement
@@ -24,6 +24,8 @@ export function createAtlas(ship:()=>Vessel, waypoint:()=>Waypoint|undefined,
   const east = form.elements.namedItem('east') as HTMLInputElement
   const south = form.elements.namedItem('south') as HTMLInputElement
   const ruler = el('ruler')
+  const timeline=el('timeline'), play=button('play'), elapsed=el('elapsed')
+  const seek=el('seek') as HTMLInputElement
   const keys = new Set<string>()
   const fingers = new Map<number,Point>()
   const touch = matchMedia('(pointer: coarse)').matches
@@ -36,6 +38,45 @@ export function createAtlas(ship:()=>Vessel, waypoint:()=>Waypoint|undefined,
   south.max = String(seaRadius.z)
   let overviewScale=1
   let demo:Moment|undefined
+  let playing=false
+
+  function playback(run:boolean) {
+    playing=run
+    play.title=run ? '暂停' : '播放'
+    play.setAttribute('aria-label',play.title)
+    play.querySelector('path')!.setAttribute('d',run ? 'M6 5h4v14H6zm8 0h4v14h-4z' : 'M6 3.5v17L20 12Z')
+  }
+  function showTime() {
+    if (!demo) return
+    const value=demo.age.toFixed(1)
+    if (elapsed.textContent===value) return
+    elapsed.textContent=value
+    seek.value=value
+    seek.style.setProperty('--progress',100*seek.valueAsNumber/Number(seek.max)+'%')
+  }
+  play.onclick=()=>playback(!playing)
+  button('replay').onclick=()=>{
+    if (!demo) return
+    demo.age=0
+    playback(true)
+    showTime()
+  }
+  // Hold the selected frame until playback is explicitly resumed.
+  seek.onpointerdown=e=>{
+    if (e.button===0 && playing) playback(false)
+  }
+  seek.oninput=()=>{
+    if (!demo) return
+    if (playing) playback(false)
+    demo.age=seek.valueAsNumber
+    showTime()
+  }
+  seek.onkeydown=e=>{
+    if (e.code==='Space') {
+      e.preventDefault()
+      if (!e.repeat) playback(!playing)
+    }
+  }
 
   function update(next:View) {
     view = constrainView(next,width,height,detail)
@@ -45,8 +86,15 @@ export function createAtlas(ship:()=>Vessel, waypoint:()=>Waypoint|undefined,
   const origin = {x:0,z:0}
   const closeUp = () => Math.min(width,height)/74
 
-  function mode(real:boolean, center:Point=view, scale?:number) {
-    demo=undefined
+  function mode(real:boolean, center:Point=view, scale?:number, id?:EventId) {
+    demo=id && sampleEvent(id)
+    timeline.hidden=!demo
+    el('tip').hidden=!!demo
+    if (demo) {
+      el('duration').textContent=seek.max=String(events[demo.id].seconds)
+      playback(true)
+      showTime()
+    }
     if (real && !detail) overviewScale=view.scale
     detail=real
     canvas.hidden=real
@@ -136,10 +184,7 @@ export function createAtlas(ship:()=>Vessel, waypoint:()=>Waypoint|undefined,
     const item=document.createElement('button')
     item.textContent=label
     item.type='button'
-    item.onclick=()=>{
-      mode(true,destination(),Math.min(width,height)/span)
-      if(id) demo=sampleEvent(id)
-    }
+    item.onclick=()=>mode(true,destination(),Math.min(width,height)/span,id)
     el(section).append(item)
   }
   place('我的小船',ship)
@@ -147,7 +192,7 @@ export function createAtlas(ship:()=>Vessel, waypoint:()=>Waypoint|undefined,
   for (const w of wonders) place(w.label,()=>w,w.span,'wonders')
   for (const id of eventIds) {
     const spec=events[id]
-    place(spec.label,()=>spec,spec.span,'events',id)
+    place(spec.label,()=>eventFocus(id),spec.span,'events',id)
   }
 
   const pointAt=(x:number,y:number)=>project(view,width,height,detail,x,y)
@@ -232,7 +277,10 @@ export function createAtlas(ship:()=>Vessel, waypoint:()=>Waypoint|undefined,
   window.addEventListener('keyup',e=>keys.delete(e.code))
 
   function frame(dt:number) {
-    if(demo) demo.age=(demo.age+dt)%events[demo.id].seconds
+    if (demo && playing) {
+      demo.age=(demo.age+dt)%events[demo.id].seconds
+      showTime()
+    }
     if (keys.size && !fingers.size) {
       const key=(a:string,b:string)=>Number(keys.has(a)||keys.has(b))
       const dx=key('KeyD','ArrowRight')-key('KeyA','ArrowLeft')
@@ -246,7 +294,7 @@ export function createAtlas(ship:()=>Vessel, waypoint:()=>Waypoint|undefined,
     const {x,z,scale}=view
     el('name').textContent=demo ? events[demo.id].label : regionAt(x,z)
     el('coords').textContent=Math.round(Math.abs(x))+(x<0 ? ' W' : ' E')+'　'+Math.round(Math.abs(z))+(z<0 ? ' N' : ' S')
-    el('cross').hidden=!detail && Math.hypot(x-ship().x,z-ship().z)*scale<20
+    el('cross').hidden=!!demo || (!detail && Math.hypot(x-ship().x,z-ship().z)*scale<20)
     const [min,max]=bounds(width,height,detail)
     button('in').disabled=scale>=max
     button('out').disabled=scale<=min
