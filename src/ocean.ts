@@ -3,6 +3,7 @@ import oceanShader from './ocean.glsl?raw'
 import { createReflections } from './reflections'
 import { hash, lerp, smooth } from './noise'
 import { hole } from './wonders/banks'
+import { eventIds, strength, type Moment } from './events'
 
 // Seamless noise and two derivatives of the surface height in RG, broad variation
 // in B, and a band-limited caustic network in A. Generated once, with mipmaps.
@@ -67,9 +68,12 @@ export function createOcean(renderer: THREE.WebGLRenderer, camera: THREE.Perspec
     planes: { value: new THREE.Vector2() }, pixels: { value: new THREE.Vector2() },
     hull: { value: new THREE.Vector4() },
     sinkhole: { value: new THREE.Vector2(hole.x,hole.z) },
+    eventKind: { value: 0 },
+    eventData: { value: new THREE.Vector4() },
   }
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms, depthTest: false, depthWrite: false,
+    defines:Object.fromEntries(eventIds.map((id,i)=>['EVENT_'+id.toUpperCase(),i+1])),
     vertexShader: `
       varying vec2 vUv;
       void main(){
@@ -90,7 +94,11 @@ export function createOcean(renderer: THREE.WebGLRenderer, camera: THREE.Perspec
       target.setSize(size.x, size.y)
       animals.setSize(size.x, size.y)
     },
-    render(scene: THREE.Scene, t: number, boat: THREE.Object3D, swimmers: THREE.Scene | null, phases: THREE.Vector3) {
+    render(scene: THREE.Scene, t: number, boat: THREE.Object3D, swimmers: THREE.Scene | null,
+      phases: THREE.Vector3, event?:Moment) {
+      uniforms.eventKind.value=event ? eventIds.indexOf(event.id)+1 : 0
+      if(event) uniforms.eventData.value.set(event.x,event.z,event.age,strength(event,phases.z))
+      else uniforms.eventData.value.set(0,0,0,0)
       renderer.setRenderTarget(target)
       renderer.render(scene, camera)
       uniforms.hasAnimals.value = swimmers !== null

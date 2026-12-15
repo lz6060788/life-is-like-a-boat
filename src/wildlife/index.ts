@@ -288,10 +288,10 @@ export function createWildlife(scene: THREE.Scene, places: Place[], preview?: Pr
     }
   }
 
-  function update(dt: number, boat: Vessel, daylight?: Daylight) {
+  function update(dt: number, boat: Vessel, daylight?: Daylight, reserved=false) {
     daylight?.illuminate(sun,sky)
     if (dt > 0) t += dt
-    if (dt > 0 && t >= check && t >= quiet) {
+    if (!reserved && dt > 0 && t >= check && t >= quiet) {
       check = t + .48
       // Travelling through a channel should still attract a pod if a school
       // is swimming behind us. Larger encounters always have the sea to themselves.
@@ -305,8 +305,9 @@ export function createWildlife(scene: THREE.Scene, places: Place[], preview?: Pr
       remove(name,event)
     }
     if (dt<=0) return
-    if (!resident && t>=reefCheck) visitReef(boat)
+    if (!reserved && !resident && t>=reefCheck) visitReef(boat)
     if (resident && !resident.update(dt,boat,depth)) leaveReef(resident)
   }
-  return { update, reset, get swimmers() { return active.size || resident ? swimmers : null } }
+  return { update, reset, depth, get busy(){return active.size>0 || t<quiet},
+    get swimmers() { return active.size || resident ? swimmers : null } }
 }

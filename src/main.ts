@@ -15,6 +15,7 @@ import { clamp, lerp, smooth } from './noise'
 import { createAtlas } from './atlas'
 import { cameraFocus, cameraPose, followPose } from './atlas-view'
 import { banks, wonders } from './wonders/banks'
+import { createEvents, events, eventIds } from './events'
 
 const canvas = document.querySelector<HTMLCanvasElement>('#sea')!
 const loading = document.getElementById('loading')!
@@ -36,7 +37,9 @@ sun.shadow.mapSize.setScalar(mobile ? 1536 : 3072)
 const sky = new THREE.HemisphereLight()
 worldScene.add(sun, sun.target, sky)
 const query = new URLSearchParams(location.search)
-const daylight = new Daylight(query.get('time'))
+const demoId=eventIds.find(id=>id===query.get('event') && !query.has('encounter') && !query.has('wonder'))
+const daylight = new Daylight(query.get('time') ?? (demoId && String(events[demoId].light)==='moon'?'night':null))
+const mapLight = new Daylight('day')
 
 const boat = createBoat()
 boat.root.scale.setScalar(1.16)
@@ -48,12 +51,15 @@ let b = launch()
 const preview = previewAt(b,query.get('encounter'))
 const wonder = !preview && wonders.find(w=>w.key===query.get('wonder'))
 const departure = wonder ? {x:wonder.x,z:wonder.z+wonder.span*.22,yaw:0}
+  : demoId ? {x:events[demoId].x,z:events[demoId].z+events[demoId].span*.15,yaw:0}
   : !preview && regionalStart(query.get('region'))
 if (departure) Object.assign(b,departure)
 const audio = new SeaAudio()
 const wildlife = createWildlife(worldScene,[...worldPlaces,...banks],preview,undefined,
   (cue,x,z) => audio.cue(cue,x-b.x,z-b.z))
-let zoom = wonder ? wonder.span/58 : departure ? 1.34 : routeZoom(preview)
+const encounters=createEvents(wildlife.depth)
+encounters.reset(demoId)
+let zoom = wonder ? wonder.span/58 : demoId ? events[demoId].span/58 : departure ? 1.34 : routeZoom(preview)
 let sailing = !!(preview || departure), refresh = true
 let focusX = sailing ? b.x : 0, focusZ = sailing ? b.z : 3.6
 const ui = controls(canvas, audio, zoom, daylight, () => { refresh = true }, name => {
@@ -66,6 +72,7 @@ const ui = controls(canvas, audio, zoom, daylight, () => { refresh = true }, nam
   wake.reset()
   audio.clearCues()
   wildlife.reset(route)
+  encounters.reset()
   refresh = true
   return zoom
 })
@@ -83,15 +90,16 @@ function resize() {
 window.addEventListener('resize',resize)
 resize()
 
-function renderView(x:number, z:number, pitch:number, distance:number, near:number, far:number, t:number) {
+function renderView(x:number, z:number, pitch:number, distance:number, near:number, far:number, t:number, light:Daylight) {
+  light.illuminate(sun,sky)
   camera.position.set(x,Math.sin(pitch)*distance,z+Math.cos(pitch)*distance)
   camera.lookAt(x,0,z)
   camera.near=near
   camera.far=far
   camera.updateProjectionMatrix()
-  const reach = fitSun(sun,camera,daylight.light.axis)
+  const reach = fitSun(sun,camera,light.light.axis)
   world.stream({x,z},reach,refresh)
-  world.animate(t,daylight.phases.z)
+  world.animate(t,light.phases.z)
 }
 
 let last = performance.now(), time = 3.4, browseTime=time, browsing=false
@@ -112,9 +120,10 @@ function loop(now: number) {
       const {x,z}=atlas.view
       const {pitch,distance,near,far}=cameraPose(atlas.view,innerWidth,innerHeight)
       browseTime+=elapsed
-      daylight.illuminate(sun,sky)
-      renderView(x,z,pitch,distance,near,far,browseTime)
-      ocean.render(worldScene,browseTime,boat.root,wildlife.swimmers,daylight.phases)
+      const light=atlas.demo ? mapLight : daylight
+      if(atlas.demo) mapLight.hold(String(events[atlas.demo.id].light)==='moon'?22:12)
+      renderView(x,z,pitch,distance,near,far,browseTime,light)
+      ocean.render(worldScene,browseTime,boat.root,atlas.demo ? null : wildlife.swimmers,light.phases,atlas.demo)
       refresh=false
     }
     return
@@ -125,7 +134,6 @@ function loop(now: number) {
   if (!dt && !refresh) return
   time += dt
   daylight.advance(dt)
-  daylight.illuminate(sun,sky)
   const input = ui.read(b.yaw)
   if (input.thrust || input.turn) sailing = true
   sail(b, input, worldPlaces, dt)
@@ -145,10 +153,11 @@ function loop(now: number) {
   focusZ = lerp(focusZ, lerp(3.6, b.z + .65*b.vz, track), follow)
   const {pitch,distance} = followPose(zoom,camera.aspect)
   const center = cameraFocus({x:focusX,z:focusZ},camera.aspect,pitch,distance)
-  renderView(center.x,center.z,pitch,distance,distance*.3,distance*2.4+40,time)
-  wildlife.update(dt,b,daylight)
+  renderView(center.x,center.z,pitch,distance,distance*.3,distance*2.4+40,time,daylight)
+  encounters.update(dt,b,daylight.phases.z,wildlife.busy)
+  wildlife.update(dt,b,daylight,encounters.reserved)
   ui.show(b, speed, regionAt(b.x, b.z))
-  ocean.render(worldScene,time,boat.root,wildlife.swimmers,daylight.phases)
+  ocean.render(worldScene,time,boat.root,wildlife.swimmers,daylight.phases,encounters.current)
   if (refresh) {
     refresh = false
     loading.style.opacity = '0'

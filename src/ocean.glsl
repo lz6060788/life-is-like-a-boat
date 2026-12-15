@@ -13,6 +13,8 @@ uniform vec2 planes;
 uniform vec2 pixels;
 uniform vec4 hull;
 uniform vec2 sinkhole;
+uniform int eventKind;
+uniform vec4 eventData; // centre xz, local seconds, light-adjusted envelope
 uniform vec3 phases; // dawn, sunset, moonlight
 varying vec2 vUv;
 
@@ -62,14 +64,17 @@ vec3 swimmers(vec3 background, vec3 ray, float limit, out float surface) {
   return mix(background, mix(skin,tint,wet), a * texel.a) + phases.z*scattered;
 }
 
+vec3 scatter(vec2 id) {
+  vec3 h = fract(id.xyx*vec3(.1031,.1030,.0973));
+  h += dot(h,h.yzx+33.33);
+  return fract((h.xxy+h.yzz)*h.zyx);
+}
+
 // Flashes from stirred plankton. Resolve dots in world space, with a wider
 // footprint at distant zooms to avoid subpixel shimmer.
 float plankton(vec2 p, float t, float pixelScale) {
   vec2 grid = p*3.6;
-  vec2 id = floor(grid);
-  vec3 h = fract(id.xyx*vec3(.1031,.1030,.0973));
-  h += dot(h,h.yzx+33.33);
-  vec3 hash = fract((h.xxy+h.yzz)*h.zyx);
+  vec3 hash = scatter(floor(grid));
   vec2 uv = fract(grid)-.18-.64*hash.xy;
   float footprint = clamp(pixelScale*3.6,.045,.32);
   float pulse = smoothstep(.42,.96,sin(6.28*hash.z+3.*t));
@@ -240,6 +245,38 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   return result;
 }
 
+// A moving patch of sky, projected onto both rock and water. Rain rings
+// stay in world space while the little airborne streaks cross the surface.
+vec3 weather(vec3 rgb,vec2 p,float depth,float px) {
+  float t=eventData.z;
+  vec2 a=p-eventData.xy;
+  vec2 q=a-vec2(1.,.19)*(t-(eventKind==EVENT_CLOUD?18.:28.))*1.53;
+  if (eventKind==EVENT_FOG) q.y*=1.74;
+  float clouds=.65*seaNoise(q*.004)+.35*seaNoise(q*.013+vec2(0.,t*.002));
+  float field=(1.-smoothstep(10.,57.,length(q)+17.*(.5-clouds)))*eventData.w;
+  float shade=smoothstep(.14,.71,clouds)*field;
+  if(eventKind==EVENT_CLOUD) return rgb*(1.-shade*vec3(.28,.22,.14));
+  vec3 mist=mix(vec3(.76,.878,.89),vec3(.18,.32,.44),phases.z);
+  if(eventKind==EVENT_FOG) {
+    float strands=seaNoise(q*vec2(.006,.036)+vec2(.007*t,0.));
+    return mix(rgb,mist,field*smoothstep(.16,.68,clouds*.7+.3*strands)*.74);
+  }
+  rgb=mix(rgb*(1.-shade*vec3(.42,.32,.24)),mist,shade*.18);
+  if(depth>0.) {
+    vec2 cell=twist*p*.82;
+    vec3 h=scatter(floor(cell));
+    float u=fract(t*1.46+h.z);
+    vec2 loc=fract(cell)-.21-.58*scatter(floor(cell)+floor(t*1.46+h.z)).xy;
+    float ripple=1.-smoothstep(.008,.02+min(.057,px),abs(length(loc)-u*.33));
+    rgb+=mist*field*.42*ripple*(1.-u)*smoothstep(.04,.17,u)*(1.-smoothstep(.41,.62,u));
+  }
+  vec2 streak=vec2(p.x+.31*p.y,p.y-t*16.)*vec2(.73,.42);
+  vec3 jitter=scatter(floor(streak));
+  vec2 f=fract(streak)-.15-.7*jitter.xy;
+  float flash=1.-smoothstep(.23,1.,length(f*vec2(18.,5.8)));
+  return rgb+mist*field*flash*.36*jitter.z;
+}
+
 void main() {
   vec2 screen = vUv * 2. - 1.;
   vec4 farPoint = rayMatrix * vec4(screen, 1., 1.);
@@ -266,6 +303,8 @@ void main() {
     float surface = 1.;
     if (hasAnimals) color = swimmers(color,ray,depth,surface);
   }
+  if(eventKind==EVENT_RAIN || eventKind==EVENT_CLOUD || eventKind==EVENT_FOG)
+    color=weather(color,p,depth,pixelScale);
   float vignette = dot(screen * vec2(.83, .78), screen * vec2(.83, .78));
   color = color * (1.036 - .096 * vignette) + vec3(.006,.007,.012);
   gl_FragColor = vec4(color, 1.);

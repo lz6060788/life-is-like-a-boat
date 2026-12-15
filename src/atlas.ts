@@ -8,6 +8,7 @@ import { clamp } from './noise'
 import { seaRadius } from './sea-bounds'
 import { worldPlaces, regionAt } from './places'
 import { wonders } from './wonders/banks'
+import { events, eventIds, sampleEvent, type EventId, type Moment } from './events'
 
 const el = (id:string) => document.getElementById('atlas-'+id)!
 const button = (id:string) => el(id) as HTMLButtonElement
@@ -34,6 +35,7 @@ export function createAtlas(ship:()=>Vessel, waypoint:()=>Waypoint|undefined,
   south.min = String(-seaRadius.z)
   south.max = String(seaRadius.z)
   let overviewScale=1
+  let demo:Moment|undefined
 
   function update(next:View) {
     view = constrainView(next,width,height,detail)
@@ -44,6 +46,7 @@ export function createAtlas(ship:()=>Vessel, waypoint:()=>Waypoint|undefined,
   const closeUp = () => Math.min(width,height)/74
 
   function mode(real:boolean, center:Point=view, scale?:number) {
+    demo=undefined
     if (real && !detail) overviewScale=view.scale
     detail=real
     canvas.hidden=real
@@ -110,16 +113,23 @@ export function createAtlas(ship:()=>Vessel, waypoint:()=>Waypoint|undefined,
     e.preventDefault()
     mode(detail,{x:east.valueAsNumber,z:south.valueAsNumber},detail ? view.scale : Math.max(view.scale,Math.min(width,height)/240))
   }
-  function place(label:string, destination:()=>Point, span=74) {
+  function place(label:string, destination:()=>Point, span=74, section='places', id?:EventId) {
     const item=document.createElement('button')
     item.textContent=label
     item.type='button'
-    item.onclick=()=>mode(true,destination(),Math.min(width,height)/span)
-    el('places').append(item)
+    item.onclick=()=>{
+      mode(true,destination(),Math.min(width,height)/span)
+      if(id) demo=sampleEvent(id)
+    }
+    el(section).append(item)
   }
   place('我的小船',ship)
   for (const p of worldPlaces) place(p.label,()=>p)
-  for (const w of wonders) place(w.label,()=>w,w.span)
+  for (const w of wonders) place(w.label,()=>w,w.span,'wonders')
+  for (const id of eventIds) {
+    const spec=events[id]
+    place(spec.label,()=>spec,spec.span,'events',id)
+  }
 
   const pointAt=(x:number,y:number)=>project(view,width,height,detail,x,y)
   function zoom(factor:number,x=width/2,y=height/2) {
@@ -203,6 +213,7 @@ export function createAtlas(ship:()=>Vessel, waypoint:()=>Waypoint|undefined,
   window.addEventListener('keyup',e=>keys.delete(e.code))
 
   function frame(dt:number) {
+    if(demo) demo.age=(demo.age+dt)%events[demo.id].seconds
     if (keys.size && !fingers.size) {
       const key=(a:string,b:string)=>Number(keys.has(a)||keys.has(b))
       const dx=key('KeyD','ArrowRight')-key('KeyA','ArrowLeft')
@@ -214,7 +225,7 @@ export function createAtlas(ship:()=>Vessel, waypoint:()=>Waypoint|undefined,
     dirty=false
     if (!detail) painter!.draw(view,ship(),waypoint())
     const {x,z,scale}=view
-    el('name').textContent=regionAt(x,z)
+    el('name').textContent=demo ? events[demo.id].label : regionAt(x,z)
     el('coords').textContent=Math.round(Math.abs(x))+(x<0 ? ' W' : ' E')+'　'+Math.round(Math.abs(z))+(z<0 ? ' N' : ' S')
     el('cross').hidden=!detail && Math.hypot(x-ship().x,z-ship().z)*scale<20
     const [min,max]=bounds(width,height,detail)
@@ -226,5 +237,5 @@ export function createAtlas(ship:()=>Vessel, waypoint:()=>Waypoint|undefined,
     ruler.style.width=metres*scale+'px'
     ruler.textContent=Number(metres.toPrecision(3))+' m'
   }
-  return {open,frame,get active(){return !root.hidden},get detail(){return detail},get view(){return view}}
+  return {open,frame,get active(){return !root.hidden},get detail(){return detail},get view(){return view},get demo(){return demo}}
 }
