@@ -1,11 +1,11 @@
 import './atlas.css'
 import { createAtlasPainter } from './atlas-painter'
-import { anchored, bounds, project, type View } from './atlas-view'
+import { anchored, bounds, constrainView, project, type View } from './atlas-view'
 import type { Point } from './archipelago'
 import type { Waypoint } from './cartography'
 import type { Vessel } from './sailing'
 import { clamp } from './noise'
-import { seaRadius, limitPoint } from './sea-bounds'
+import { seaRadius } from './sea-bounds'
 import { worldPlaces, regionAt } from './places'
 
 const el = (id:string) => document.getElementById('atlas-'+id)!
@@ -35,7 +35,7 @@ export function createAtlas(ship:()=>Vessel, waypoint:()=>Waypoint|undefined,
   let overviewScale=1
 
   function update(next:View) {
-    view = {...limitPoint(next),scale:clamp(next.scale,...bounds(width,height,detail))}
+    view = constrainView(next,width,height,detail)
     dirty=true
   }
   const overview = () => bounds(width,height,false)[0]
@@ -96,7 +96,7 @@ export function createAtlas(ship:()=>Vessel, waypoint:()=>Waypoint|undefined,
   button('flat').onclick=()=>{ if (detail) mode(false,overviewScale<=overview() ? origin : view) }
   button('detail').onclick=()=>{ if (!detail) mode(true) }
   button('overview').onclick=()=>mode(false,origin,overview())
-  button('ship').onclick=()=>mode(detail,ship(),view.scale)
+  button('ship').onclick=()=>mode(detail,ship(),detail ? view.scale : Math.max(view.scale,Math.min(width,height)/240))
   find.onclick=()=>{
     if (!search.hidden) return dismiss()
     resetInput()
@@ -166,7 +166,7 @@ export function createAtlas(ship:()=>Vessel, waypoint:()=>Waypoint|undefined,
     else if (tap && e.type==='pointerup' && !detail) {
       const island=painter?.pick(e.clientX,e.clientY)
       if (island) mode(true,island)
-      else update({...pointAt(e.clientX,e.clientY),scale:view.scale})
+      else update({...pointAt(e.clientX,e.clientY),scale:Math.max(view.scale,Math.min(width,height)/240)})
     }
     tap=false
   }

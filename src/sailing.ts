@@ -1,6 +1,6 @@
 import type { Island } from './archipelago.ts'
 import { clamp, lerp } from './noise.ts'
-import { limitPoint, seaEdgeDistance, seaRadius } from './sea-bounds.ts'
+import { sailingLimit } from './sea-bounds.ts'
 
 export interface Helm {
   thrust: number
@@ -14,23 +14,12 @@ const frame = 1/90
 const cruise = 10.4
 const hull = [[0, .96], [1.09, .83], [-1.15, .82], [1.89, .49], [-1.86, .52]]
 
-// Ease only the outward speed into the offshore current. The ellipse's
-// normal differs from the bearing to port, especially on diagonal approaches.
-function drift(b: Vessel, dt: number) {
-  const distance = seaEdgeDistance(b)
-  if (distance < 20) {
-    const dx = b.x / seaRadius.x ** 2, dz = b.z / seaRadius.z ** 2
-    const length = Math.hypot(dx, dz)
-    const nx = dx / length, nz = dz / length
-    const t = Math.max(0, distance / 20)
-    const excess = Math.max(0, b.vx*nx + b.vz*nz - cruise*t*(2-t))
-    b.vx -= excess * nx
-    b.vz -= excess * nz
-  }
-  b.x += b.vx * dt
-  b.z += b.vz * dt
-  // A tangent step can just graze the outside of the curved boundary.
-  if (distance < 1) Object.assign(b, limitPoint(b))
+// Resolve each edge independently, retaining motion along it or back inland.
+function contain(b: Vessel) {
+  b.x = clamp(b.x, -sailingLimit.x, sailingLimit.x)
+  b.z = clamp(b.z, -sailingLimit.z, sailingLimit.z)
+  if (Math.abs(b.x) === sailingLimit.x && b.x * b.vx > 0) b.vx = 0
+  if (Math.abs(b.z) === sailingLimit.z && b.z * b.vz > 0) b.vz = 0
 }
 
 function displace(b: Vessel, dx: number, dz: number, overlap: number) {
@@ -93,7 +82,9 @@ export function sail(b: Vessel, input: Helm, islands: Island[], elapsed: number)
     }
     b.vx = fx * ahead - fz * lateral
     b.vz = fz * ahead + fx * lateral
-    drift(b, dt)
+    b.x += b.vx * dt
+    b.z += b.vz * dt
     for (const island of islands) collide(b, island, fx, fz)
+    contain(b)
   }
 }

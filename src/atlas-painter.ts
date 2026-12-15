@@ -1,5 +1,5 @@
 import type { Point } from './archipelago.ts'
-import { drawCurrent, type Waypoint } from './cartography.ts'
+import type { Waypoint } from './cartography.ts'
 import { clamp, hash, noise, smooth } from './noise.ts'
 import { worldPlaces, type Place } from './places.ts'
 
@@ -248,10 +248,9 @@ export function createAtlasPainter(canvas:HTMLCanvasElement) {
     const sx=(p:Point)=>w/2+(p.x-view.x)*scale
     const sy=(p:Point)=>h/2+(p.z-view.z)*scale
     sea(ctx,texture,view,w,h)
-    drawCurrent(ctx,w/2-view.x*scale,h/2-view.z*scale,scale)
     visible.length=labels.length=0
     const pending:Plot[]=[]
-    const density=scale<.46 ? .38 : scale<1 ? .76 : scale<2.5 ? 1.5 : scale<6 ? 2.8 : 4.5
+    const density=scale<1 ? 1.5 : scale<2.5 ? 2 : scale<6 ? 2.8 : 4.5
     const draft=Math.min(.7,Math.max(.16,scale*.41))
     for (const p of worldPlaces) {
       const x=sx(p),y=sy(p),r=p.radius*scale
@@ -342,14 +341,15 @@ export function createAtlasPainter(canvas:HTMLCanvasElement) {
       const span=ctx.measureText(text).width+17
       const lift=p.landmark ? 24 : clamp((p.radius-26)*scale+14,24,92)
       for (const dy of [lift,-lift,lift+14,-lift-14]) {
-        const bounds=box(x,y+dy,span,font+12)
+        const tx=clamp(x,span/2+7,w-span/2-7)
+        const bounds=box(tx,y+dy,span,font+12)
         if (bounds.left<6 || bounds.top<78 || bounds.right>w-6 || bounds.bottom>h-60 ||
           occupied.some(a=>intersects(a,bounds))) continue
         ctx.lineWidth=4
         ctx.strokeStyle='#063247dc'
-        ctx.strokeText(text,x,y+dy)
+        ctx.strokeText(text,tx,y+dy)
         ctx.fillStyle=p.pier ? '#ffdfa2' : major ? '#f3f1d9' : '#cdf0ed'
-        ctx.fillText(text,x,y+dy)
+        ctx.fillText(text,tx,y+dy)
         labels.push({bounds,plot})
         occupied.push(bounds)
         break

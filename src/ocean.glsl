@@ -11,7 +11,6 @@ uniform mat4 rayMatrix;
 uniform vec3 eye;
 uniform vec2 planes;
 uniform vec2 pixels;
-uniform vec2 seaRadius;
 uniform vec4 hull;
 uniform vec3 phases; // dawn, sunset, moonlight
 varying vec2 vUv;
@@ -141,22 +140,6 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   float spindrift = smoothstep(.61,.84,wind) * smoothstep(.46,.79,curl.y) *
     smoothstep(.15,.84,longwave.y + .23*wave.y);
   result += surface * openWater * spindrift * (.15 + .38 * max(0., fine.y)) * (1.-.58*night);
-
-  // Long, broken swells curl around the islands at the offshore current.
-  // Distort their fronts at several scales so they never form a solid ring.
-  float level = length(p / seaRadius);
-  if (level > .90) {
-    float distanceOut = (level - 1.) * length(p) / level;
-    float front = distanceOut + 9.*(shelf-.5) + 3.*(lake-.5) + .6*longwave.y;
-    float current = moving * openWater;
-    result *= 1. - current * smoothstep(-21.,17.,front) * vec3(.35,.29,.14);
-    float band = smoothstep(-18.,1.,front) * (1.-smoothstep(8.,34.,front));
-    float swell = sin(1.26*front + 1.62*t + .7*curl.x);
-    float crest = smoothstep(.84 - .38*pixelScale,1.,swell);
-    float spray = smoothstep(.38,.84,wind + .34*wave.y + .16*fine.x);
-    float breaking = band * crest * spray * (.18 + .41*max(0.,.5+normal.y));
-    result = mix(result,foamLight,current * breaking * (1.-.36*night));
-  }
 
   // Broken sun path, strongest on the windward faces of short waves.
   vec3 n = normalize(vec3(normal.x * .25, 1., normal.y * .25));

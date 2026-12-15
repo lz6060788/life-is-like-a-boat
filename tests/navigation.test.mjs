@@ -41,13 +41,13 @@ test('automatic zoom reveals land on the open passage and stays continuous acros
   const {places} = survey(boat,930,930)
   assert.equal(mapRange(boat,places),100)
   assert.equal(mapRange(boat,[]),640)
-  const offshore = {x:2,z:145}
+  const offshore = {x:20,z:195}
   const visible = places.filter(p=>Math.hypot(p.x-offshore.x,p.z-offshore.z)<mapRange(offshore,places))
-  assert.ok(visible.some(p=>p.zone==='coral'))
-  assert.equal(chart({...offshore,z:151},false).points.length,0)
+  assert.ok(visible.some(p=>p.pier) && visible.some(p=>p.zone==='coral'))
+  assert.equal(chart(offshore,false).points.length,0)
   assert.ok(chart(offshore,true).points.length>2)
   let previous = 100
-  for (let z=0; z<=420; z++) {
+  for (let z=0; z<=300; z++) {
     const b = {x:2,z}
     const range = mapRange(b,places)
     if (!(z%120)) assert.equal(range,mapRange(b,survey(b,930,930).places))

@@ -1,4 +1,4 @@
-import { bearingTo, chartScales, drawCurrent, homePort, labelLayout, paintCoast, survey, type Waypoint } from './cartography'
+import { bearingTo, chartScales, homePort, labelLayout, paintCoast, survey, type Waypoint } from './cartography'
 import { createMinimap } from './minimap'
 import type { Vessel } from './sailing'
 
@@ -49,7 +49,6 @@ export function createChart(clearInput: () => void) {
     }
     const ctx = plot.getContext('2d')!
     paintCoast(ctx,center,places,scale)
-    drawCurrent(ctx,plot.width/2-center.x*scale,plot.height/2-center.z*scale,scale)
     vessel.style.left = 100*(.5+(current.x-center.x)*scale/plot.width)+'%'
     vessel.style.top = 100*(.5+(current.z-center.z)*scale/plot.height)+'%'
     local.setAttribute('aria-pressed',String(!wide))

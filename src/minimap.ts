@@ -1,6 +1,6 @@
 import type { Vessel } from './sailing'
 import { worldPlaces as places } from './places'
-import { bearingTo, homePort, mapRange, paintCoast, drawCurrent, type Waypoint } from './cartography'
+import { bearingTo, homePort, mapRange, paintCoast, type Waypoint } from './cartography'
 
 const tau = Math.PI*2
 const radius = 73
@@ -166,7 +166,6 @@ export function createMinimap(button: HTMLButtonElement) {
     ctx.beginPath()
     ctx.arc(0,0,81,0,tau)
     ctx.clip()
-    drawCurrent(ctx,-b.x*scale,-b.z*scale,scale)
     coasts(b,scale)
     ctx.save()
     ctx.rotate(yaw)

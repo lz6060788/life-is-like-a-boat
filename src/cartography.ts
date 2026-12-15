@@ -1,6 +1,5 @@
 import type { Point } from './archipelago.ts'
 import { worldPlaces, type Place } from './places.ts'
-import { seaRadius } from './sea-bounds.ts'
 import { clamp } from './noise.ts'
 
 export interface Waypoint extends Point { label: string }
@@ -19,21 +18,6 @@ export function survey(center:Point,halfW:number,halfH:number,regional=false) {
     points.push({x:p.x,z:p.z,label:p.label})
   }
   return {places,points}
-}
-
-// The same current marks the sailing limit at all three chart scales.
-export function drawCurrent(ctx:CanvasRenderingContext2D,ox:number,oy:number,scale:number) {
-  ctx.save()
-  ctx.beginPath()
-  ctx.ellipse(ox,oy,seaRadius.x*scale,seaRadius.z*scale,0,0,Math.PI*2)
-  ctx.strokeStyle='#8ad6cf25'
-  ctx.lineWidth=clamp(14*scale,4,28)
-  ctx.stroke()
-  ctx.setLineDash([5,6])
-  ctx.strokeStyle='#bfeade8a'
-  ctx.lineWidth=1.15
-  ctx.stroke()
-  ctx.restore()
 }
 
 // Share the same depth palette and continuous shoreline on both charts.
@@ -99,10 +83,18 @@ export function labelLayout(w: number, h: number, labels: Label[], vessel={x:w/2
     {left:0, right:w*.112+18, top:h-32, bottom:h},
     ...labels.map(({x,y}) => ({left:x-4,right:x+4,top:y-4,bottom:y+4})),
   ]
-  return labels.map(({ x,y,width,height }) => {
+  // Place the most constrained labels at the chart margins before filling
+  // the gaps towards the middle. Keep results in the original button order.
+  const margin = (p:Label) => Math.min(p.x,w-p.x,p.y,h-p.y)
+  const order = labels.map((_,i)=>i).sort((a,b)=>margin(labels[a])-margin(labels[b]))
+  const offsets:{shift:number;lift:number}[] = []
+  for (const i of order) {
+    const { x,y,width,height } = labels[i]
     let best = Infinity, left = 0, top = 0
-    for (const dy of [8,-8-height,-height/2,height+12,-2*height-12]) {
-      for (const dx of [-width/2,8,-8-width]) {
+    const rows = [8,-8-height,-height/2,height+12,-2*height-12]
+    for (const r of occupied) rows.push(r.bottom+3-y,r.top-3-height-y)
+    for (const dy of rows) {
+      for (const dx of [-width/2,8,-8-width,-width*.75,-width*.25]) {
         const u = clamp(x+dx,3,w-width-3), v = clamp(y+dy,3,h-height-3)
         const d = Math.hypot(u+width/2-x,v+height/2-y)
         let score = d
@@ -115,6 +107,7 @@ export function labelLayout(w: number, h: number, labels: Label[], vessel={x:w/2
       }
     }
     occupied.push({left,right:left+width,top,bottom:top+height})
-    return {shift:left+width/2-x, lift:top-y}
-  })
+    offsets[i] = {shift:left+width/2-x, lift:top-y}
+  }
+  return offsets
 }

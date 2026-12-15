@@ -1,6 +1,5 @@
 import { makeHome, makeIsland, shelfDepth, shelfMargin, type Island, type Point } from './archipelago.ts'
 import { approaches, islands, type IslandId, type Zone } from './regions.ts'
-import { seaEdgeDistance } from './sea-bounds.ts'
 import { hash, noise } from './noise.ts'
 import { stiltFootprints } from './stilts.ts'
 
@@ -60,7 +59,6 @@ export const worldPlaces: Place[] = [
 ]
 
 export function regionAt(x:number,z:number) {
-  if (seaEdgeDistance({x,z})<24) return '外海环流'
   let label = '深蓝外洋', closest = 68
   for (const p of worldPlaces) {
     const d = Math.hypot(x-p.x,z-p.z)

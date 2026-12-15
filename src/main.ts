@@ -10,10 +10,10 @@ import { controls } from './controls'
 import { SeaAudio } from './audio'
 import { fitSun } from './sun'
 import { Daylight } from './daylight'
-import { regionAt, regionalStart } from './places'
+import { regionAt, regionalStart, worldPlaces } from './places'
 import { clamp, lerp, smooth } from './noise'
 import { createAtlas } from './atlas'
-import { cameraPose } from './atlas-view'
+import { cameraFocus, cameraPose, followPose } from './atlas-view'
 
 const canvas = document.querySelector<HTMLCanvasElement>('#sea')!
 const loading = document.getElementById('loading')!
@@ -48,7 +48,7 @@ const preview = previewAt(b,query.get('encounter'))
 const departure = !preview && regionalStart(query.get('region'))
 if (departure) Object.assign(b,departure)
 const audio = new SeaAudio()
-const wildlife = createWildlife(worldScene,world.habitat,preview,undefined,
+const wildlife = createWildlife(worldScene,worldPlaces,preview,undefined,
   (cue,x,z) => audio.cue(cue,x-b.x,z-b.z))
 let zoom = departure ? 1.34 : routeZoom(preview)
 let sailing = !!(preview || departure), refresh = true
@@ -116,7 +116,7 @@ function loop(now: number) {
     }
     return
   }
-  // Reload the actual sailing area before advancing collisions or encounters.
+  // Restore the sailing frame before advancing time after a map visit.
   const dt = ui.paused || browsing ? 0 : elapsed
   browsing=false
   if (!dt && !refresh) return
@@ -125,7 +125,7 @@ function loop(now: number) {
   daylight.illuminate(sun,sky)
   const input = ui.read(b.yaw)
   if (input.thrust || input.turn) sailing = true
-  sail(b, input, world.near, dt)
+  sail(b, input, worldPlaces, dt)
   const speed = Math.hypot(b.vx,b.vz)
   const forwardSpeed = b.vx * Math.sin(b.yaw) - b.vz * Math.cos(b.yaw)
   const lean = b.spin * Math.min(1,speed*.135)
@@ -140,10 +140,9 @@ function loop(now: number) {
   const follow = 1 - Math.exp(-dt * (sailing ? 2.2 : 4.6))
   focusX = lerp(focusX, track * (b.x + .65*b.vx), follow)
   focusZ = lerp(focusZ, lerp(3.6, b.z + .65*b.vz, track), follow)
-  const span = Math.max(57.6, Math.min(105, 89/camera.aspect)) * zoom
-  const distance = span / (2*Math.tan(camera.fov * Math.PI/360))
-  const pitch = (.72 + smooth(.29,.95,zoom)*.139) + smooth(1,1.65,zoom)*.12
-  renderView(focusX,focusZ,pitch,distance,distance*.3,distance*2.4+40,time)
+  const {pitch,distance} = followPose(zoom,camera.aspect)
+  const center = cameraFocus({x:focusX,z:focusZ},camera.aspect,pitch,distance)
+  renderView(center.x,center.z,pitch,distance,distance*.3,distance*2.4+40,time)
   wildlife.update(dt,b,daylight)
   ui.show(b, speed, regionAt(b.x, b.z))
   ocean.render(worldScene,time,boat.root,wildlife.swimmers,daylight.phases)

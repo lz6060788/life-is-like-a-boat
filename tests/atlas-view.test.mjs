@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PerspectiveCamera, Vector3 } from 'three'
-import { seaRadius } from '../src/sea-bounds.ts'
-import { anchored, bounds, cameraPose, project } from '../src/atlas-view.ts'
+import { seaRadius, sailingLimit } from '../src/sea-bounds.ts'
+import { anchored, bounds, cameraFocus, cameraPose, constrainView, followPose, project } from '../src/atlas-view.ts'
 
 const viewports = [[1440,900],[320,980],[980,320],[390,844],[320,320],[2560,540]]
 const close = (actual,expected) =>
@@ -42,6 +42,45 @@ test('dragging and wheel or pinch zoom hold the same chart point, even at either
       const result = project(view,w,h,detail,w*u,h*v)
       close(result.x,anchor.x)
       close(result.z,anchor.z)
+    }
+  }
+})
+
+test('pan, zoom and coordinate jumps stop at all four edges, with centred chart padding',()=>{
+  for (const [w,h] of viewports) for (const detail of [true,false]) {
+    const [min,max] = bounds(w,h,detail)
+    for (const scale of [min,Math.sqrt(min*max),max]) {
+      for (const i of [-1,1]) for (const j of [-1,1]) {
+        const view = constrainView({x:i*1e5,z:j*1e5,scale},w,h,detail)
+        const corner = project(view,w,h,detail,i>0?w:0,j>0?h:0)
+        if (!detail && w/scale>2*seaRadius.x) close(view.x,0)
+        else assert.ok(Math.abs(corner.x)<seaRadius.x+1e-7)
+        if (!detail && h/scale>2*seaRadius.z) close(view.z,0)
+        else close(corner.z,j*seaRadius.z)
+      }
+    }
+  }
+})
+
+test('at the sailing limits all sea rays stay inside the map and the hull stays in view',()=>{
+  for (const [w,h] of viewports) for (const zoom of [.29,1,1.68]) {
+    const aspect=w/h, {pitch,distance}=followPose(zoom,aspect)
+    for (const i of [-1,1]) for (const j of [-1,1]) {
+      const boat={x:i*sailingLimit.x,z:j*sailingLimit.z}
+      const center=cameraFocus(boat,aspect,pitch,distance)
+      const camera=new PerspectiveCamera(29,aspect,1,distance*3)
+      camera.position.set(center.x,distance*Math.sin(pitch),center.z+distance*Math.cos(pitch))
+      camera.lookAt(center.x,0,center.z)
+      camera.updateMatrixWorld()
+      for (const u of [-1,1]) for (const v of [-1,1]) {
+        const ray=new Vector3(u,v,.5).unproject(camera).sub(camera.position)
+        const p=camera.position.clone().addScaledVector(ray,-camera.position.y/ray.y)
+        assert.ok(Math.abs(p.x)<=seaRadius.x+1e-7 && Math.abs(p.z)<=seaRadius.z+1e-7)
+        for (const y of [0,5]) {
+          const clip=new Vector3(boat.x+u*2.6,y,boat.z+v*2.6).project(camera)
+          assert.ok(Math.abs(clip.x)<1 && Math.abs(clip.y)<1)
+        }
+      }
     }
   }
 })
