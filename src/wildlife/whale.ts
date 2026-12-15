@@ -11,7 +11,7 @@ const tailPrint = speed*tailAt-7
 
 // +X points towards the rostrum. Keep the skin and all appendages in one
 // indexed mesh so the whole animal can bend about the same spine.
-function humpback(rand: () => number) {
+export function humpback(rand: () => number) {
   const coords: number[] = [], colors: number[] = [], faces: number[] = []
   const back = new THREE.Color(0x344f67), flank = new THREE.Color(0x7793a3)
   const white = new THREE.Color(0xe2eee4), ink = new THREE.Color(0x102031)

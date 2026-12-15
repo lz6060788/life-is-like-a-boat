@@ -16,6 +16,7 @@ import { createAtlas } from './atlas'
 import { cameraFocus, cameraPose, followPose } from './atlas-view'
 import { banks, wonders } from './wonders/banks'
 import { createEvents, events, eventIds } from './events'
+import { createPageant } from './wildlife/pageant'
 
 const canvas = document.querySelector<HTMLCanvasElement>('#sea')!
 const loading = document.getElementById('loading')!
@@ -58,6 +59,7 @@ const audio = new SeaAudio()
 const wildlife = createWildlife(worldScene,[...worldPlaces,...banks],preview,undefined,
   (cue,x,z) => audio.cue(cue,x-b.x,z-b.z))
 const encounters=createEvents(wildlife.depth)
+const pageant=createPageant()
 encounters.reset(demoId)
 let zoom = wonder ? wonder.span/58 : demoId ? events[demoId].span/58 : departure ? 1.34 : routeZoom(preview)
 let sailing = !!(preview || departure), refresh = true
@@ -123,7 +125,8 @@ function loop(now: number) {
       const light=atlas.demo ? mapLight : daylight
       if(atlas.demo) mapLight.hold(events[atlas.demo.id].light==='moon'?22:12)
       renderView(x,z,pitch,distance,near,far,browseTime,light)
-      ocean.render(worldScene,browseTime,boat.root,atlas.demo ? null : wildlife.swimmers,light.phases,atlas.demo)
+      const cast=pageant(atlas.demo,b,light)
+      ocean.render(worldScene,browseTime,boat.root,atlas.demo ? cast : wildlife.swimmers,light.phases,atlas.demo)
       refresh=false
     }
     return
@@ -157,7 +160,8 @@ function loop(now: number) {
   encounters.update(dt,b,daylight.phases.z,wildlife.busy)
   wildlife.update(dt,b,daylight,encounters.reserved)
   ui.show(b, speed, regionAt(b.x, b.z))
-  ocean.render(worldScene,time,boat.root,wildlife.swimmers,daylight.phases,encounters.current)
+  const cast=pageant(encounters.current,b,daylight)
+  ocean.render(worldScene,time,boat.root,cast ?? wildlife.swimmers,daylight.phases,encounters.current)
   if (refresh) {
     refresh = false
     loading.style.opacity = '0'

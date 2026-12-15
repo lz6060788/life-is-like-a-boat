@@ -4,6 +4,12 @@ import type { WaterDepth } from './wildlife/types.ts'
 import type { Point } from './archipelago.ts'
 
 type Area = (p:Point,depth:WaterDepth,speed:number)=>boolean
+function openWater(p:Point,depth:WaterDepth,width:number,length:number,minDepth:number) {
+  for(let x=-width;x<=width;x+=3) for(let z=-length;z<=length;z+=3) {
+    if(depth(p.x+x,p.z+z)<minDepth) return false
+  }
+  return true
+}
 interface SceneSpec extends Point {
   label:string
   span:number
@@ -30,6 +36,12 @@ export const events = {
     light:'moon',area:(p,depth)=>p.z>85 && depth(p.x,p.z)>5},
   mirror: {label:'月光镜海',x:267,z:212,span:63,seconds:59,sample:25,weight:2,delay:154,
     light:'moon',area:(p,depth)=>p.x>0 && depth(p.x,p.z)>8},
+  breach: {label:'鲸群跃海',x:125,z:-183,span:51,seconds:18,sample:5.25,weight:3,delay:285,
+    light:'sun',area:(p,d,v)=>p.z< -60 && p.x>0 && v<4 && openWater(p,d,33,21,10)},
+  baitball: {label:'沙丁鱼风暴',x:242,z:34,span:32,seconds:33,sample:13,weight:2,delay:147,
+    light:'sun',area:(p,d,v)=>p.x>80 && v<4.8 && openWater(p,d,15,15,6)},
+  flight: {label:'候鸟过境',x:-197,z:-75,span:59,seconds:32,sample:15,weight:2,delay:120,
+    light:'sun',area:p=>p.x< -45},
 } satisfies Record<string,SceneSpec>
 
 export type EventId=keyof typeof events

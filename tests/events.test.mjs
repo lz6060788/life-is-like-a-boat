@@ -6,9 +6,32 @@ import { launch } from '../src/sailing.ts'
 import { worldPlaces } from '../src/places.ts'
 import { banks } from '../src/wonders/banks.ts'
 import { depthSampler } from '../src/wildlife/habitat.ts'
+import { createPageant } from '../src/wildlife/pageant.ts'
+import { Daylight } from '../src/daylight.ts'
 
 const depth=depthSampler([...worldPlaces,...banks])
 const boat={...launch(),x:-185,z:-82}
+test('animal events require room and their batches are released after the last pass',()=>{
+  const cast=createPageant(), light=new Daylight('day')
+  for(const id of ['breach','baitball','flight']) {
+    const p=sampleEvent(id)
+    assert.ok(events[id].area(p,depth,0))
+    if(id!=='flight') assert.equal(events[id].area(p,()=>1,0),false)
+    let disposed=false
+    const scene=cast(p,boat,light)
+    scene.traverse(m=>{
+      if(!m.isMesh) return
+      m.geometry.addEventListener('dispose',()=>{disposed=true})
+      assert.ok(m.geometry.attributes.position.array.every(Number.isFinite))
+      if(m.isInstancedMesh) assert.ok(m.instanceMatrix.array.every(Number.isFinite))
+    })
+    const later=cast({...p,age:p.age+1},boat,light)
+    assert.equal(later,scene)
+    assert.equal(cast(undefined,boat,light),null)
+    assert.ok(disposed)
+    assert.equal(scene.children.length,2)
+  }
+})
 test('events respect pause, darkness, approach clearance, resets and the wildlife slot',()=>{
   const e=createEvents(depth,randomFrom(104))
   for(const id of eventIds) {

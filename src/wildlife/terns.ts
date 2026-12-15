@@ -10,7 +10,7 @@ const tau = PI*2
 
 // Local X points along the bill. Articulate the long primaries separately
 // from the upper wing so that the wrist leads on the upstroke.
-function ternShape() {
+export function ternShape() {
   const nodes: {x:number,y:number,z:number,wing:boolean,color:THREE.Color}[] = []
   const faces: number[] = []
   function vertex(x:number,y:number,z:number,tint:number,wing=false) {
