@@ -1,41 +1,39 @@
 import type { Point } from './archipelago.ts'
-import { names, placesAt, type Place } from './places.ts'
-import { cellSize, zones } from './regions.ts'
+import { worldPlaces, type Place } from './places.ts'
+import { seaRadius } from './sea-bounds.ts'
 import { clamp } from './noise.ts'
 
 export interface Waypoint extends Point { label: string }
-export const homePort: Waypoint = { x:0, z:0, label:'月牙环礁' }
-export const chartScales = { local:2, regional:1/3 } // pixels per metre
+export const homePort: Waypoint = { x:0, z:0, label:worldPlaces[0].label }
+export const chartScales = { local:2, regional:.45 } // pixels per metre
 
-function labelFor(p: Place) {
-  if (p.pier) return homePort.label
-  if (p.landmark) return names[p.landmark]
-  if (p.zone === 'mangroves') return '红树湾'
-  if (p.zone === 'stacks') return '岩柱岛'
-  if (p.zone === 'coral') return p.sites.length ? '珊瑚岛' : '珊瑚礁'
-  return p.sites.length ? '椰林岛' : '浅滩'
+// Local charts include individual harbour landmarks. The full chart shows
+// one label per island so the four harbour marks don't obscure the lagoon.
+export function survey(center:Point,halfW:number,halfH:number,regional=false) {
+  const places:Place[] = [], points:Waypoint[] = []
+  for (const p of worldPlaces) {
+    const dx = Math.abs(p.x-center.x), dz = Math.abs(p.z-center.z)
+    if (dx>halfW+p.radius || dz>halfH+p.radius) continue
+    places.push(p)
+    if (dx>=halfW || dz>=halfH || (regional && p.landmark)) continue
+    points.push({x:p.x,z:p.z,label:p.label})
+  }
+  return {places,points}
 }
 
-// Keep a single destination per chain at regional scale. If its main island
-// is off the page, a visible outlying island can still be used for navigation.
-export function survey(center: Point, halfW: number, halfH: number, regional = false) {
-  const {x,z} = center
-  const places: Place[] = [], points: Waypoint[] = []
-  const west = Math.round((x-halfW-60)/cellSize), east = Math.round((x+halfW+60)/cellSize)
-  const north = Math.round((z-halfH-60)/cellSize), south = Math.round((z+halfH+60)/cellSize)
-  for (let j=north; j<=south; j++) for (let i=west; i<=east; i++) {
-    let marked = false
-    for (const p of placesAt(i,j)) {
-      const dx = Math.abs(p.x-x), dz = Math.abs(p.z-z)
-      if (dx>halfW+p.radius || dz>halfH+p.radius) continue
-      places.push(p)
-      if (dx>=halfW || dz>=halfH || (regional && marked)) continue
-      const label = regional && (i || j) ? zones[p.zone] : labelFor(p)
-      points.push({x:p.x,z:p.z,label})
-      marked = true
-    }
-  }
-  return { places, points }
+// The same current marks the sailing limit at all three chart scales.
+export function drawCurrent(ctx:CanvasRenderingContext2D,ox:number,oy:number,scale:number) {
+  ctx.save()
+  ctx.beginPath()
+  ctx.ellipse(ox,oy,seaRadius.x*scale,seaRadius.z*scale,0,0,Math.PI*2)
+  ctx.strokeStyle='#8ad6cf25'
+  ctx.lineWidth=clamp(14*scale,4,28)
+  ctx.stroke()
+  ctx.setLineDash([5,6])
+  ctx.strokeStyle='#bfeade8a'
+  ctx.lineWidth=1.15
+  ctx.stroke()
+  ctx.restore()
 }
 
 // Share the same depth palette and continuous shoreline on both charts.
@@ -94,9 +92,9 @@ interface Label { x:number; y:number; width:number; height:number }
 
 // Work in CSS pixels, independent of the chart's raster resolution. Reserve all
 // pin positions before placing the first label, including on a narrow screen.
-export function labelLayout(w: number, h: number, labels: Label[]) {
+export function labelLayout(w: number, h: number, labels: Label[], vessel={x:w/2,y:h/2}) {
   const occupied = [
-    {left:w/2-15, right:w/2+15, top:h/2-15, bottom:h/2+15},
+    {left:vessel.x-15, right:vessel.x+15, top:vessel.y-15, bottom:vessel.y+15},
     {left:w-45, right:w, top:0, bottom:27},
     {left:0, right:w*.112+18, top:h-32, bottom:h},
     ...labels.map(({x,y}) => ({left:x-4,right:x+4,top:y-4,bottom:y+4})),

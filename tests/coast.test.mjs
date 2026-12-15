@@ -3,23 +3,22 @@ import assert from 'node:assert/strict'
 import { DirectionalLight, PerspectiveCamera, Vector3 } from 'three'
 import { fitSun } from '../src/sun.ts'
 import { Daylight, times } from '../src/daylight.ts'
-import { placesAt } from '../src/places.ts'
+import { worldPlaces, homePlaces } from '../src/places.ts'
 import { launch, sail } from '../src/sailing.ts'
 
 test('no visible seabed reaches the four square boundaries of a tile', () => {
   // Even the palest possible noise in the ocean shader reaches blue by 8.3 / .81.
   const blueDepth = 8.3 / .81
-  for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) {
-    for (const place of placesAt(i,j)) {
-      const r = place.radius - .5
-      for (let v = -r; v <= r; v += .5) {
-        for (const edge of [-r,r]) {
-          assert.ok(place.height(v,edge) < -blueDepth, place.key + ' Z edge')
-          assert.ok(place.height(edge,v) < -blueDepth, place.key + ' X edge')
-        }
+  for (const place of worldPlaces) {
+    const r = place.radius - .5
+    for (let v = -r; v <= r; v += .5) {
+      for (const edge of [-r,r]) {
+        assert.ok(place.height(v,edge) < -blueDepth, place.key + ' Z edge')
+        assert.ok(place.height(edge,v) < -blueDepth, place.key + ' X edge')
       }
     }
   }
+
 })
 
 function setupCamera(sun, x, z, aspect, zoom, axis) {
@@ -76,7 +75,7 @@ test('a camera pan moves a fixed point by whole shadow texels', () => {
 })
 
 test('the south passage stays clear from spawn to the far side of the arch', () => {
-  const places = placesAt(0,0)
+  const places = homePlaces
   const b = { ...launch(), yaw: Math.PI }
   for (let i=0; i<600; i++) sail(b, {thrust:1,turn:0,brake:false}, places, 1/60)
   const arch = places.find(p => p.landmark === 'arch')
@@ -85,7 +84,7 @@ test('the south passage stays clear from spawn to the far side of the arch', () 
 })
 
 test('boat stops against hard structures, while dolphins leave the water open', () => {
-  for (const place of placesAt(0,0)) {
+  for (const place of homePlaces) {
     if (!place.landmark) continue
     const x = place.x + (place.landmark === 'arch' ? 7 : 0)
     const b = { ...launch(), x, z:place.z+15, yaw:0 }

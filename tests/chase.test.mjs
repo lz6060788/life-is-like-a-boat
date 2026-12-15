@@ -1,12 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { launch } from '../src/sailing.ts'
-import { placesAt } from '../src/places.ts'
+import { worldPlaces as area } from '../src/places.ts'
 import { depthSampler } from '../src/wildlife/habitat.ts'
 import { createChase } from '../src/wildlife/chase.ts'
 
 const boat = {...launch(),x:0,z:-63,yaw:-.95}
-const depth = depthSampler([...placesAt(0,0),...placesAt(0,-1)])
+const depth = depthSampler(area)
 
 test('a mahi-mahi splits the school twice and silver fish regroup between passes', () => {
   assert.equal(createChase(boat,12,()=>3),null)

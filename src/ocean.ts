@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import oceanShader from './ocean.glsl?raw'
 import { createReflections } from './reflections'
 import { hash, lerp, smooth } from './noise'
+import { seaRadius } from './sea-bounds'
 
 // Seamless noise and two derivatives of the surface height in RG, broad variation
 // in B, and a band-limited caustic network in A. Generated once, with mipmaps.
@@ -61,6 +62,7 @@ export function createOcean(renderer: THREE.WebGLRenderer, camera: THREE.Perspec
     animalColor: { value: animals.texture }, animalDepth: { value: animals.depthTexture },
     hasAnimals: { value: false },
     phases: { value: new THREE.Vector3() },
+    seaRadius: { value: new THREE.Vector2(seaRadius.x, seaRadius.z) },
     surfaceTex: { value: map }, clock: { value: 0 }, eye: { value: camera.position },
     rayMatrix: { value: new THREE.Matrix4() },
     planes: { value: new THREE.Vector2() }, pixels: { value: new THREE.Vector2() },

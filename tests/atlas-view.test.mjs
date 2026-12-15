@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PerspectiveCamera, Vector3 } from 'three'
+import { seaRadius } from '../src/sea-bounds.ts'
 import { anchored, bounds, cameraPose, project } from '../src/atlas-view.ts'
 
 const viewports = [[1440,900],[320,980],[980,320],[390,844],[320,320],[2560,540]]
@@ -10,7 +11,11 @@ const close = (actual,expected) =>
 test('the atlas keeps the span limits through rotation and narrow layouts', () => {
   for (const [w,h] of viewports) for (const detail of [true,false]) {
     const [min,max] = bounds(w,h,detail)
-    close(Math.max(w,h)/min,detail ? 220 : 4500)
+    if (detail) close(Math.max(w,h)/min,220)
+    else {
+      assert.ok(2*seaRadius.x*min<=w)
+      assert.ok(2*seaRadius.z*min<=h)
+    }
     close(Math.min(w,h)/max,detail ? 14 : 48)
     const view = { x:-450.2,z:103.7,scale:min }
     assert.deepEqual(project(view,w,h,detail,w/2,h/2),{ x:view.x,z:view.z })

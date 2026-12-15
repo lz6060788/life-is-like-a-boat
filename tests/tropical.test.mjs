@@ -1,12 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { launch } from '../src/sailing.ts'
-import { placesAt } from '../src/places.ts'
+import { worldPlaces as area } from '../src/places.ts'
 import { depthSampler } from '../src/wildlife/habitat.ts'
 import { createTropical } from '../src/wildlife/tropical.ts'
 
 const center = {x:3,z:7.7}
-const depth = depthSampler(placesAt(0,0))
+const depth = depthSampler(area)
 const seed = 31
 
 test('reef fish stay on shallow shelves, fading out at the streaming boundary', () => {

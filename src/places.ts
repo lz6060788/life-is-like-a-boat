@@ -1,5 +1,6 @@
-import { makeIsland, shelfDepth, shelfMargin, type Island, type Point } from './archipelago.ts'
-import { approaches, chainAt, zones, type Zone } from './regions.ts'
+import { makeHome, makeIsland, shelfDepth, shelfMargin, type Island, type Point } from './archipelago.ts'
+import { approaches, islands, type IslandId, type Zone } from './regions.ts'
+import { seaEdgeDistance } from './sea-bounds.ts'
 import { hash, noise } from './noise.ts'
 import { stiltFootprints } from './stilts.ts'
 
@@ -41,45 +42,40 @@ function pointOfInterest(landmark: Landmark, x: number, z: number, key: string, 
     const shoal = Math.max(0, d + 1.18 * noise(u*.31,v*.22) + .65 * noise(u*.13,v*.24))
     return -(village ? .94 : .27) - shelfDepth(shoal, u+x, v+z, 1)
   }
-  return { key, seed, x, z, zone, radius, coast, height, landmark, sites: [], rocks: [] }
+  return { key, label:names[landmark], seed, x, z, zone, radius, coast, height, landmark, sites: [], rocks: [] }
 }
 
-const outposts: Record<Zone, Landmark> = {
-  tropics:'lighthouse', mangroves:'village', stacks:'arch', coral:'dolphins',
-}
+// All navigation and habitat queries share these descriptors. Only the
+// relatively expensive 3D meshes are built and released with the camera.
+export const homePlaces: Place[] = [
+  makeHome(),
+  pointOfInterest('lighthouse', -42, -11, 'home/light'),
+  pointOfInterest('arch', 1.7, 59, 'home/arch'),
+  pointOfInterest('village', 70, -15, 'home/village'),
+  pointOfInterest('dolphins', 40, 41, 'home/pod'),
+]
+export const worldPlaces: Place[] = [
+  ...homePlaces,
+  ...(Object.keys(islands) as IslandId[]).map(makeIsland),
+]
 
-export function placesAt(i: number, j: number): Place[] {
-  const chain = chainAt(i,j)
-  if (i === 0 && j === 0) return [
-    makeIsland(chain[0]),
-    pointOfInterest('lighthouse', -42, -11, 'home/light'),
-    pointOfInterest('arch', 1.7, 59, 'home/arch'),
-    pointOfInterest('village', 70, -15, 'home/village'),
-    pointOfInterest('dolphins', 40, 41, 'home/pod'),
-  ]
-  const outpost = chain.length >= 3 && hash(i+271,j-41) % 5 < 3
-  return chain.map((site,k) => outpost && k===chain.length-1
-    ? pointOfInterest(outposts[site.zone],site.x,site.z,site.key,site.zone)
-    : makeIsland(site))
-}
-
-export function regionAt(x: number, z: number, nearby: Place[]) {
-  let label = '深蓝外洋', closest = 115
-  for (const place of nearby) {
-    const d = Math.hypot(x-place.x, z-place.z)
-    if (place.landmark && d < 23) return names[place.landmark]
-    if (d < closest) {
-      label = place.pier && d < 42 ? '月牙环礁' : zones[place.zone]
-      closest = d
-    }
+export function regionAt(x:number,z:number) {
+  if (seaEdgeDistance({x,z})<24) return '外海环流'
+  let label = '深蓝外洋', closest = 68
+  for (const p of worldPlaces) {
+    const d = Math.hypot(x-p.x,z-p.z)
+    if (p.landmark && d<23) return p.label
+    if (p.landmark || d>=closest) continue
+    label = p.label
+    closest = d
   }
   return label
 }
 
-// Approach from the south in clear water, at the actual world location.
-export function regionalStart(name: string | null) {
-  if (!name || !Object.hasOwn(approaches,name)) return
-  const [i,j] = approaches[name as Zone]
-  const first = chainAt(i,j)[0]
-  return { x:first.x, z:first.z+30, yaw:0 }
+export function regionalStart(name:string|null) {
+  if (!name) return
+  const key = Object.hasOwn(approaches,name) ? approaches[name as Zone] : name
+  if (!Object.hasOwn(islands,key)) return
+  const {x,z} = islands[key as IslandId]
+  return {x,z:z+34,yaw:0}
 }

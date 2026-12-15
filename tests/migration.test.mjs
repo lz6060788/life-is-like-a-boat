@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { launch } from '../src/sailing.ts'
-import { placesAt } from '../src/places.ts'
+import { worldPlaces as area } from '../src/places.ts'
 import { depthSampler } from '../src/wildlife/habitat.ts'
 import { createMigration } from '../src/wildlife/migration.ts'
 
@@ -14,8 +14,6 @@ test('a migration requires deep water across the whole formation', () => {
 })
 
 test('three whales cross in separate lanes, breathe in turn and dive away', () => {
-  const area = []
-  for (let i=-2;i<=2;i++) for (let j=-2;j<=2;j++) area.push(...placesAt(i,j))
   const depth = depthSampler(area)
   let t = 0
   const sounds = []

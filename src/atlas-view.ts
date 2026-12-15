@@ -1,4 +1,5 @@
 import type { Point } from './archipelago.ts'
+import { seaRadius } from './sea-bounds.ts'
 import { clamp, lerp, smooth } from './noise.ts'
 
 // CSS pixels per metre, measured along the east-west axis at the centre.
@@ -10,7 +11,9 @@ export function bounds(width: number, height: number, detail: boolean): [number,
   const short = Math.max(1,Math.min(width,height))
   const long = Math.max(1,width,height)
   const max = short / (detail ? 14 : 48)
-  return [Math.min(max,long / (detail ? 220 : 4500)),max]
+  // Leave the rim clear of the top bar and the bottom controls at overview.
+  const fit = Math.min(width*.94/(2*seaRadius.x), Math.max(height*.62,height-146)/(2*seaRadius.z))
+  return [Math.min(max,detail ? long/220 : Math.max(1e-4,fit)),max]
 }
 
 export function cameraPose(view: View, width: number, height: number) {

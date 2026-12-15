@@ -1,14 +1,14 @@
-import { bearingTo, chartScales, homePort, labelLayout, paintCoast, survey, type Waypoint } from './cartography'
+import { bearingTo, chartScales, drawCurrent, homePort, labelLayout, paintCoast, survey, type Waypoint } from './cartography'
 import { createMinimap } from './minimap'
 import type { Vessel } from './sailing'
 
-function positionLabels(marks: HTMLElement, plot: HTMLCanvasElement) {
+function positionLabels(marks: HTMLElement, plot: HTMLCanvasElement, vessel: HTMLElement) {
   const w = plot.clientWidth, h = plot.clientHeight
   if (!w || !h) return
   const buttons = Array.from(marks.querySelectorAll('button'))
   const offsets = labelLayout(w,h,buttons.map(b => ({
     x:b.offsetLeft, y:b.offsetTop, width:b.offsetWidth, height:b.offsetHeight,
-  })))
+  })), {x:vessel.offsetLeft,y:vessel.offsetTop})
   buttons.forEach((button,i) => {
     button.style.setProperty('--shift', offsets[i].shift + 'px')
     button.style.setProperty('--lift', offsets[i].lift + 'px')
@@ -32,7 +32,7 @@ export function createChart(clearInput: () => void) {
   const scaleBar = document.getElementById('scale')!
   let target: Waypoint | undefined
   let current: Vessel
-  new ResizeObserver(() => positionLabels(marks, plot)).observe(plot)
+  new ResizeObserver(() => positionLabels(marks, plot, vessel)).observe(plot)
 
   function mark(point: Waypoint) {
     target = point
@@ -41,20 +41,28 @@ export function createChart(clearInput: () => void) {
 
   function draw(wide: boolean, auto = false) {
     const scale = wide ? chartScales.regional : chartScales.local
-    const { places,points } = survey(current,plot.width/(2*scale),plot.height/(2*scale),wide)
+    const center = wide ? homePort : current
+    const { places,points } = survey(center,plot.width/(2*scale),plot.height/(2*scale),wide)
     if (auto && !points.length) {
       draw(true)
       return
     }
-    paintCoast(plot.getContext('2d')!,current,places,scale)
+    const ctx = plot.getContext('2d')!
+    paintCoast(ctx,center,places,scale)
+    drawCurrent(ctx,plot.width/2-center.x*scale,plot.height/2-center.z*scale,scale)
+    vessel.style.left = 100*(.5+(current.x-center.x)*scale/plot.width)+'%'
+    vessel.style.top = 100*(.5+(current.z-center.z)*scale/plot.height)+'%'
     local.setAttribute('aria-pressed',String(!wide))
     regional.setAttribute('aria-pressed',String(wide))
-    scaleBar.textContent = wide ? '150 m' : '25 m'
+    scaleBar.textContent = wide ? '100 m' : '25 m'
+    const grid = (wide ? 100 : 25)*scale
+    scaleBar.style.width = grid/plot.width*100+'%'
+    plot.parentElement!.style.setProperty('--grid',grid/plot.width*100+'% '+grid/plot.height*100+'%')
     vessel.style.transform = 'rotate(' + current.yaw + 'rad)'
     marks.replaceChildren()
     for (const point of points) {
-      const x = (point.x - current.x) * scale / plot.width
-      const z = (point.z - current.z) * scale / plot.height
+      const x = (point.x - center.x) * scale / plot.width
+      const z = (point.z - center.z) * scale / plot.height
       const button = document.createElement('button')
       button.type = 'button'
       button.textContent = point.label
@@ -64,7 +72,7 @@ export function createChart(clearInput: () => void) {
       button.onclick = () => mark(point)
       marks.append(button)
     }
-    positionLabels(marks,plot)
+    positionLabels(marks,plot,vessel)
   }
 
   function open() {

@@ -85,8 +85,8 @@
       <div id="atlas-places"></div>
       <form id="atlas-jump">
         <div class="atlas-sub">按坐标定位 · 米</div>
-        <label>东为正，西为负<input name="east" type="number" required min="-1000000" max="1000000" step="any" placeholder="东西坐标"></label>
-        <label>南为正，北为负<input name="south" type="number" required min="-1000000" max="1000000" step="any" placeholder="南北坐标"></label>
+        <label>东为正，西为负<input name="east" type="number" required step="any" placeholder="东西坐标"></label>
+        <label>南为正，北为负<input name="south" type="number" required step="any" placeholder="南北坐标"></label>
         <button>前往</button>
       </form>
     </div>
@@ -130,11 +130,11 @@
         <h2 id="chart-title">航行海图</h2>
         <div class="chart-view" role="group" aria-label="海图范围">
           <button type="button" id="local">近海</button>
-          <button type="button" id="regional">远海</button>
+          <button type="button" id="regional">全域</button>
         </div>
       </div>
       <div id="plot">
-        <canvas width="448" height="360" aria-label="海图以船为中心，正北朝上"></canvas>
+        <canvas width="448" height="360" aria-label="正北朝上，近海以船为中心，全域显示整片群岛"></canvas>
         <div id="scale"></div>
         <div id="marks"></div>
         <svg id="vessel" viewBox="0 0 26 30" aria-label="船首方向">
@@ -149,7 +149,7 @@
       <button class="dismiss" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button>
       <h2 id="guide-title">航行指南</h2>
       <section id="guide-controls">
-      <p>穿过环礁南面的水道，驶向外海。松开按键后，小船会顺着惯性滑行。</p>
+      <p>穿过环礁南面的水道，驶向外海。松开按键后，小船会顺着惯性滑行。海图外圈是环流，接近碎浪带时可沿边航行或转向返航。</p>
       <dl>
         <div><dt>前进 · 后退</dt><dd>W / S 或 ↑ / ↓</dd></div>
         <div><dt>左转 · 右转</dt><dd>A / D 或 ← / →</dd></div>

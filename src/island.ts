@@ -4,8 +4,8 @@ import { createBeach } from './beach'
 import { createReef } from './reef'
 import { createGulls } from './gulls'
 import { noise, randomFrom, smooth } from './noise'
-import { cellSize, type Island, type Point } from './archipelago'
-import { placesAt, type Place } from './places'
+import { type Island, type Point } from './archipelago'
+import { worldPlaces, type Place } from './places'
 import { createLighthouse } from './lighthouse'
 import { createSeaArch } from './sea-arch'
 import { createStilts } from './stilts'
@@ -168,40 +168,23 @@ function free(group: THREE.Group) {
   })
 }
 
-// Keep only nearby cells. Build the next coastline a little at a time, well outside
-// the visible area, so sailing past a cell boundary doesn't replace the scene.
 export function createWorld(scene: THREE.Scene) {
   const loaded = new Map<string, { island: Place; root: THREE.Group; work?: Generator }>()
-  const cells = new Map<string, Place[]>()
   const near: Place[] = []
   const habitat: Place[] = []
 
   function stream(p: Point, range: number, immediate = false) {
-    const cx = Math.round(p.x / cellSize), cz = Math.round(p.z / cellSize)
-    const inRange = new Set<string>()
     near.length = 0
     habitat.length = 0
-    // A chain may reach the edge of its cell. Include the widest shelf and
-    // the wildlife approach even at maximum zoom-in.
-    const radius = Math.ceil((Math.max(range+40,140) + 60) / cellSize)
-    for (let j = cz - radius; j <= cz + radius; j++) for (let i = cx - radius; i <= cx + radius; i++) {
-      const key = i + '/' + j
-      inRange.add(key)
-      const places = cells.get(key) ?? placesAt(i,j)
-      cells.set(key, places)
-      for (const island of places) {
-        const d = Math.hypot(island.x - p.x, island.z - p.z) - island.radius
-        if (d < 12) near.push(island)
-        // Include the full approach and exit of an offshore pod, even at close zoom.
-        if (d < 140) habitat.push(island)
-        if (island.landmark === 'dolphins') continue
-        if (d > range + 22 || loaded.has(island.key)) continue
-        const root = new THREE.Group()
-        root.position.set(island.x, 0, island.z)
-        loaded.set(island.key, { island, root, work: build(island, root) })
-      }
+    for (const island of worldPlaces) {
+      const d = Math.hypot(island.x-p.x,island.z-p.z) - island.radius
+      if (d < 12) near.push(island)
+      if (d < 140) habitat.push(island)
+      if (island.landmark === 'dolphins' || d > range+22 || loaded.has(island.key)) continue
+      const root = new THREE.Group()
+      root.position.set(island.x,0,island.z)
+      loaded.set(island.key,{island,root,work:build(island,root)})
     }
-    for (const key of cells.keys()) if (!inRange.has(key)) cells.delete(key)
     const until = performance.now() + 4
     for (const [key, entry] of loaded) {
       const { island, root } = entry

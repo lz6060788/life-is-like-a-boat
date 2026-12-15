@@ -2,11 +2,11 @@ import './atlas.css'
 import { createAtlasPainter } from './atlas-painter'
 import { anchored, bounds, project, type View } from './atlas-view'
 import type { Point } from './archipelago'
-import { survey, type Waypoint } from './cartography'
+import type { Waypoint } from './cartography'
 import type { Vessel } from './sailing'
 import { clamp } from './noise'
-import { approaches, chainAt, zones, type Zone } from './regions'
-import { names, placesAt, regionAt } from './places'
+import { seaRadius, limitPoint } from './sea-bounds'
+import { worldPlaces, regionAt } from './places'
 
 const el = (id:string) => document.getElementById('atlas-'+id)!
 const button = (id:string) => el(id) as HTMLButtonElement
@@ -28,14 +28,18 @@ export function createAtlas(ship:()=>Vessel, waypoint:()=>Waypoint|undefined,
   let painter: ReturnType<typeof createAtlasPainter> | undefined
   let view: View = {x:0,z:0,scale:1}
   let width=1, height=1, dirty=true, detail=false
-  let cacheX=Infinity, cacheZ=Infinity, nearby:ReturnType<typeof survey>['places']=[]
+  east.min = String(-seaRadius.x)
+  east.max = String(seaRadius.x)
+  south.min = String(-seaRadius.z)
+  south.max = String(seaRadius.z)
   let overviewScale=1
 
   function update(next:View) {
-    view = {...next,scale:clamp(next.scale,...bounds(width,height,detail))}
+    view = {...limitPoint(next),scale:clamp(next.scale,...bounds(width,height,detail))}
     dirty=true
   }
-  const overview = () => Math.max(Math.min(width,height)/1120,Math.max(width,height)/2900)
+  const overview = () => bounds(width,height,false)[0]
+  const origin = {x:0,z:0}
   const closeUp = () => Math.min(width,height)/85
 
   function mode(real:boolean, center:Point=view, scale?:number) {
@@ -54,9 +58,10 @@ export function createAtlas(ship:()=>Vessel, waypoint:()=>Waypoint|undefined,
 
   function resize() {
     if (root.hidden) return
+    const fit = !detail && view.scale===overview()
     width=surface.clientWidth
     height=surface.clientHeight
-    update(view)
+    update(fit ? {...origin,scale:overview()} : view)
   }
   window.addEventListener('resize',resize)
 
@@ -78,7 +83,7 @@ export function createAtlas(ship:()=>Vessel, waypoint:()=>Waypoint|undefined,
     painter ??= createAtlasPainter(canvas)
     root.hidden=false
     resize()
-    mode(false,ship(),overview())
+    mode(false,origin,overview())
   }
   function close() {
     resetInput()
@@ -88,9 +93,9 @@ export function createAtlas(ship:()=>Vessel, waypoint:()=>Waypoint|undefined,
   button('open').onclick=open
   document.getElementById('chart-explore')!.onclick=open
   button('close').onclick=close
-  button('flat').onclick=()=>{ if (detail) mode(false) }
+  button('flat').onclick=()=>{ if (detail) mode(false,overviewScale<=overview() ? origin : view) }
   button('detail').onclick=()=>{ if (!detail) mode(true) }
-  button('overview').onclick=()=>mode(false,view,bounds(width,height,false)[0])
+  button('overview').onclick=()=>mode(false,origin,overview())
   button('ship').onclick=()=>mode(detail,ship(),view.scale)
   find.onclick=()=>{
     if (!search.hidden) return dismiss()
@@ -108,16 +113,16 @@ export function createAtlas(ship:()=>Vessel, waypoint:()=>Waypoint|undefined,
     const item=document.createElement('button')
     item.textContent=label
     item.type='button'
-    item.onclick=()=>mode(detail,destination(),detail ? closeUp() : Math.min(width,height)/215)
+    item.onclick=()=>mode(true,destination())
     el('places').append(item)
   }
   place('我的小船',ship)
-  for (const p of placesAt(0,0)) place(p.landmark ? names[p.landmark] : '月牙环礁',()=>p)
-  for (const zone of Object.keys(approaches) as Zone[]) place(zones[zone],()=>chainAt(...approaches[zone])[0])
+  for (const p of worldPlaces) place(p.label,()=>p)
 
   const pointAt=(x:number,y:number)=>project(view,width,height,detail,x,y)
   function zoom(factor:number,x=width/2,y=height/2) {
-    update(anchored(view,width,height,detail,pointAt(x,y),x,y,view.scale*factor))
+    const next=anchored(view,width,height,detail,pointAt(x,y),x,y,view.scale*factor)
+    update(!detail && next.scale===overview() ? {...origin,scale:next.scale} : next)
   }
   button('in').onclick=()=>{ dismiss();zoom(1.6) }
   button('out').onclick=()=>{ dismiss();zoom(1/1.6) }
@@ -189,7 +194,7 @@ export function createAtlas(ship:()=>Vessel, waypoint:()=>Waypoint|undefined,
       if (e.code==='Digit0') button('overview').click()
       if (e.code==='Space' && !(e.target instanceof HTMLButtonElement)) {
         e.preventDefault()
-        mode(!detail)
+        button(detail ? 'flat' : 'detail').click()
       }
     }
   })
@@ -207,12 +212,7 @@ export function createAtlas(ship:()=>Vessel, waypoint:()=>Waypoint|undefined,
     dirty=false
     if (!detail) painter!.draw(view,ship(),waypoint())
     const {x,z,scale}=view
-    if (Math.abs(x-cacheX)>100 || Math.abs(z-cacheZ)>100) {
-      nearby=survey(view,240,240).places
-      cacheX=x
-      cacheZ=z
-    }
-    el('name').textContent=regionAt(x,z,nearby)
+    el('name').textContent=regionAt(x,z)
     el('coords').textContent=Math.round(Math.abs(x))+(x<0 ? ' W' : ' E')+'　'+Math.round(Math.abs(z))+(z<0 ? ' N' : ' S')
     el('cross').hidden=!detail && Math.hypot(x-ship().x,z-ship().z)*scale<20
     const [min,max]=bounds(width,height,detail)

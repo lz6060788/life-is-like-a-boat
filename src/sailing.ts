@@ -1,5 +1,6 @@
 import type { Island } from './archipelago.ts'
 import { clamp, lerp } from './noise.ts'
+import { limitPoint, seaEdgeDistance, seaRadius } from './sea-bounds.ts'
 
 export interface Helm {
   thrust: number
@@ -10,7 +11,27 @@ export interface Helm {
 export const launch = () => ({ x: 1.7, z: -4.35, yaw: -2.19, vx: 0, vz: 0, spin: 0 })
 export type Vessel = ReturnType<typeof launch>
 const frame = 1/90
+const cruise = 10.4
 const hull = [[0, .96], [1.09, .83], [-1.15, .82], [1.89, .49], [-1.86, .52]]
+
+// Ease only the outward speed into the offshore current. The ellipse's
+// normal differs from the bearing to port, especially on diagonal approaches.
+function drift(b: Vessel, dt: number) {
+  const distance = seaEdgeDistance(b)
+  if (distance < 20) {
+    const dx = b.x / seaRadius.x ** 2, dz = b.z / seaRadius.z ** 2
+    const length = Math.hypot(dx, dz)
+    const nx = dx / length, nz = dz / length
+    const t = Math.max(0, distance / 20)
+    const excess = Math.max(0, b.vx*nx + b.vz*nz - cruise*t*(2-t))
+    b.vx -= excess * nx
+    b.vz -= excess * nz
+  }
+  b.x += b.vx * dt
+  b.z += b.vz * dt
+  // A tangent step can just graze the outside of the curved boundary.
+  if (distance < 1) Object.assign(b, limitPoint(b))
+}
 
 function displace(b: Vessel, dx: number, dz: number, overlap: number) {
   const len = Math.hypot(dx, dz)
@@ -64,7 +85,7 @@ export function sail(b: Vessel, input: Helm, islands: Island[], elapsed: number)
     const lateral = (fx * b.vz - fz * b.vx) * Math.exp(-dt * 5.1)
     if (input.brake) ahead *= Math.exp(-dt * 5.6)
     else if (input.thrust !== 0) {
-      const target = input.thrust * (input.thrust < 0 ? 3.65 : 10.4)
+      const target = input.thrust * (input.thrust < 0 ? 3.65 : cruise)
       ahead = lerp(ahead, target, 1 - Math.exp(-dt * (target * ahead < 0 ? 2.05 : .94)))
     } else {
       ahead *= Math.exp(-dt * .57)
@@ -72,8 +93,7 @@ export function sail(b: Vessel, input: Helm, islands: Island[], elapsed: number)
     }
     b.vx = fx * ahead - fz * lateral
     b.vz = fz * ahead + fx * lateral
-    b.x += b.vx * dt
-    b.z += b.vz * dt
+    drift(b, dt)
     for (const island of islands) collide(b, island, fx, fz)
   }
 }

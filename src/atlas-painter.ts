@@ -1,8 +1,7 @@
 import type { Point } from './archipelago.ts'
-import { homePort, type Waypoint } from './cartography.ts'
+import { drawCurrent, type Waypoint } from './cartography.ts'
 import { clamp, hash, noise, smooth } from './noise.ts'
-import { names, placesAt, type Place } from './places.ts'
-import { cellSize, zones } from './regions.ts'
+import { worldPlaces, type Place } from './places.ts'
 
 interface View extends Point { scale: number }
 interface Plot { p: Place; x: number; y: number; label: string; major: boolean }
@@ -184,7 +183,6 @@ export function createAtlasPainter(canvas:HTMLCanvasElement) {
   }
   const ship=new Path2D('M0-13 8 9 0 6-8 9Z')
   const pin=new Path2D('M0-8 6 0 0 8-6 0Z')
-  const cells=new Map<string,Place[]>()
   const tiles=new Map<string,{tile:HTMLCanvasElement,density:number}>()
   const labels:{bounds:Box; plot:Plot}[]=[]
   const visible:Plot[]=[]
@@ -250,45 +248,35 @@ export function createAtlasPainter(canvas:HTMLCanvasElement) {
     const sx=(p:Point)=>w/2+(p.x-view.x)*scale
     const sy=(p:Point)=>h/2+(p.z-view.z)*scale
     sea(ctx,texture,view,w,h)
+    drawCurrent(ctx,w/2-view.x*scale,h/2-view.z*scale,scale)
     visible.length=labels.length=0
-    const hw=w/(2*scale)+60, hh=h/(2*scale)+60
-    const west=Math.round((view.x-hw)/cellSize),east=Math.round((view.x+hw)/cellSize)
-    const north=Math.round((view.z-hh)/cellSize),south=Math.round((view.z+hh)/cellSize)
-    const used=new Set<string>(), pending:Plot[]=[]
+    const pending:Plot[]=[]
     const density=scale<.46 ? .38 : scale<1 ? .76 : scale<2.5 ? 1.5 : scale<6 ? 2.8 : 4.5
     const draft=Math.min(.7,Math.max(.16,scale*.41))
-    for (let j=north;j<=south;j++) for (let i=west;i<=east;i++) {
-      const key=i+'/'+j
-      const chain=cells.get(key) ?? placesAt(i,j)
-      cells.set(key,chain)
-      used.add(key)
-      for (const p of chain) {
-        const x=sx(p),y=sy(p),r=p.radius*scale
-        const reach=Math.max(r,14)
-        if (x<-reach || x>w+reach || y<-reach || y>h+reach) continue
-        const major=p===chain[0]
-        const label=p.pier ? homePort.label : p.landmark ? names[p.landmark] : zones[p.zone]
-        const plot={p,x,y,major,label}
-        visible.push(plot)
-        if (p.landmark==='dolphins') continue
-        if (!tiles.has(p.key)) {
-          const sketch=relief(p,draft)
-          let piece=sketch.next()
-          while (!piece.done) piece=sketch.next()
-          store(p,piece.value,draft)
-        }
-        const {tile,density:current}=tiles.get(p.key)!
-        if (current<density) pending.push(plot)
-        ctx.drawImage(tile,x-r,y-r,r*2,r*2)
-        ctx.save()
-        ctx.translate(x,y)
-        chartDetails(ctx,p,scale)
-        ctx.restore()
+    for (const p of worldPlaces) {
+      const x=sx(p),y=sy(p),r=p.radius*scale
+      const reach=Math.max(r,14)
+      if (x<-reach || x>w+reach || y<-reach || y>h+reach) continue
+      const major=!p.landmark, label=p.label
+      const plot={p,x,y,major,label}
+      visible.push(plot)
+      if (p.landmark==='dolphins') continue
+      if (!tiles.has(p.key)) {
+        const sketch=relief(p,draft)
+        let piece=sketch.next()
+        while (!piece.done) piece=sketch.next()
+        store(p,piece.value,draft)
       }
+      const {tile,density:current}=tiles.get(p.key)!
+      if (current<density) pending.push(plot)
+      ctx.drawImage(tile,x-r,y-r,r*2,r*2)
+      ctx.save()
+      ctx.translate(x,y)
+      chartDetails(ctx,p,scale)
+      ctx.restore()
     }
-    for (const key of cells.keys()) if (!used.has(key)) cells.delete(key)
-    // Bound both the number of little charts and the total image storage.
-    if (tiles.size>500 || pixels>4800000) {
+    // Reclaim off-screen high-resolution tiles after a close inspection.
+    if (pixels>4800000) {
       const stay=new Set(visible.map(({p})=>p.key))
       for (const [key,entry] of tiles) if (!stay.has(key)) {
         tiles.delete(key)
@@ -321,7 +309,7 @@ export function createAtlasPainter(canvas:HTMLCanvasElement) {
       occupied.push(box(x,y,22,22))
     }
     for (const {x,y,p,major} of visible) {
-      if (p.landmark && scale>=.56 && Math.hypot(x-bx,y-by)>21 &&
+      if (p.landmark && scale>=.38 && Math.hypot(x-bx,y-by)>21 &&
         (!target || Math.hypot(x-sx(target),y-sy(target))>18)) {
         ctx.save()
         ctx.translate(x,y)
@@ -338,22 +326,21 @@ export function createAtlasPainter(canvas:HTMLCanvasElement) {
       }
       // At broad scales reserve only real symbols and principal islands. The
       // tiny, unlabelled outliers would otherwise exclude most names on mobile.
-      if (p.landmark && scale>=.56) occupied.push(box(x,y,20,20))
+      if (p.landmark && scale>=.38) occupied.push(box(x,y,20,20))
       else if (scale>.48 || major) occupied.push(box(x,y,12,12))
     }
-    const priority=({p,major,x,y}:Plot)=>(p.pier ? 0 : p.landmark ? 1 : major ? 2 : 3)
+    const priority=({p,major,x,y}:Plot)=>(p.pier ? 0 : major ? 1 : 2)
       +Math.hypot(x-w/2,y-h/2)/Math.hypot(w,h)
     visible.sort((a,b)=>priority(a)-priority(b))
     for (const plot of visible) {
       const {p,x,y,major,label}=plot
       if (!major && (!p.landmark || scale<.79)) continue
       if (x<0 || x>w || y<0 || y>h) continue
-      if (labels.some(a=>a.plot.label===label && Math.hypot(x-a.plot.x,y-a.plot.y)<Math.min(265,w*.54))) continue
       const font=p.pier ? 17 : p.landmark ? 12 : w<600 ? 13 : 15
       ctx.font='600 '+font+'px "Songti SC",STSong,SimSun,serif'
       const text=major ? label.split('').join('\u200a') : label
       const span=ctx.measureText(text).width+17
-      const lift=p.landmark ? 24 : clamp((p.radius-22)*scale+15,27,92)
+      const lift=p.landmark ? 24 : clamp((p.radius-26)*scale+14,24,92)
       for (const dy of [lift,-lift,lift+14,-lift-14]) {
         const bounds=box(x,y+dy,span,font+12)
         if (bounds.left<6 || bounds.top<78 || bounds.right>w-6 || bounds.bottom>h-60 ||

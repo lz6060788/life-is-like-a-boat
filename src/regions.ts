@@ -1,76 +1,101 @@
-import { hash, noise, randomFrom } from './noise.ts'
+// Coordinates are metres east and south of the launch lagoon. Outlines are
+// drawn in local space as strokes of varying width, with separate strokes for
+// detached rocks, islets and shoals sharing the same shallow bank.
+type Knot = [x:number, z:number, radius:number]
+type Planting = [x:number, z:number, angle:number, scale:number, palms:number]
+export type Zone = 'tropics' | 'coral' | 'mangroves' | 'stacks'
 
-export const cellSize = 420
-export const zones = {
-  tropics: '热带群岛',
-  coral: '珊瑚浅海',
-  stacks: '岩柱海域',
-  mangroves: '红树林海湾',
-}
-export type Zone = keyof typeof zones
-export const approaches: Record<Zone, [number, number]> = {
-  tropics: [0, -1], coral: [0, 1], stacks: [-1, 0], mangroves: [1, 0],
-}
-
-export interface Site {
-  x: number
-  z: number
-  key: string
-  seed: number
-  zone: Zone
-  angle: number
-  primary: boolean
+interface Site {
+  label:string
+  x:number
+  z:number
+  seed:number
+  zone:Zone
+  banks:Knot[][]
+  groves:Planting[]
 }
 
-// Broad banks and ocean basins, then warm/cool and exposed/sheltered coasts.
-// The first four passages always lead to four different kinds of shoreline.
-function bank(i: number, j: number): Zone | undefined {
-  for (const zone of Object.keys(approaches) as Zone[]) {
-    const [x,z] = approaches[zone]
-    if (i===x && j===z) return zone
-  }
-  if (noise(i*.67+32, j*.67-73) < -.31) return
-  const warm = noise(i*.49-15, j*.49+87) > 0
-  const sheltered = noise(i*.57+36, j*.57+28) > 0
-  return warm ? (sheltered ? 'mangroves' : 'tropics') : (sheltered ? 'coral' : 'stacks')
-}
+// Clockwise from the north-west. Keep the open southern passage, and a
+// deep-water corridor across the north of the home reef for migrating pods.
+export const islands = {
+  windmill: {
+    label:'风车岬', x:-202, z:-166, seed:917, zone:'tropics',
+    banks:[
+      [[-27,-4,2],[-15,-7,7],[-3,-2,15],[7,0,12],[14,9,7],[22,13,3]],
+      [[-11,7,5],[-18,15,3]],
+    ],
+    groves:[[-14,-6,.1,1.05,0],[-21,-5,-.4,.8,0],[-14,10,-.8,.95,0],
+      [12,-2,.5,1,0],[15,9,.6,.88,1],[8,-9,0,.7,0]],
+  },
+  ribbon: {
+    label:'双椰白沙桥', x:12, z:-204, seed:1219, zone:'tropics',
+    banks:[
+      [[-21,8,5.8],[-16,7,5.5],[-9,6,2.25],[-3,2,1.7],[3,-4,1.75],[11,-8,2],[19,-7,7.5],[24,-2,4]],
+      [[-30,5,1.6]],
+    ],
+    groves:[[-21,8,.1,.9,1],[-16,6,0,.7,0],[18,-9,.2,.93,1],[22,-5,1,.8,0]],
+  },
+  ruins: {
+    label:'星盘遗址', x:202, z:-193, seed:281, zone:'tropics',
+    banks:[
+      [[-19,-17,3],[-9,-9,8],[0,0,14],[2,11,7],[-4,21,2]],
+      [[5,-5,9],[15,-6,5],[21,-11,3]],
+      [[-8,3,6],[-19,7,4]],
+      [[18,8,3.7],[21,12,2]],
+    ],
+    groves:[[-15,-13,.55,.85,1],[-8,-10,.6,1.2,3],[0,-11,-.18,1,2],[10,-6,.2,1.1,2],
+      [17,-8,-.6,.72,1],[-11,4,-.6,.95,2],[-17,7,-.4,.8,1],[18,8,.7,.63,0],[5,10,1,.9,0]],
+  },
+  estuary: {
+    label:'红树迷湾', x:302, z:-30, seed:329, zone:'mangroves',
+    banks:[
+      [[-27,8,3],[-22,-3,6],[-15,-10,6],[-4,-17,4],[3,-23,2]],
+      [[-8,19,3],[-12,10,4],[-10,3,5],[1,-5,5],[7,-13,2]],
+      [[3,17,4],[7,8,5],[13,5,4],[19,-7,7],[26,-13,4]],
+      [[21,15,3],[27,9,3]],
+    ],
+    groves:[],
+  },
+  caldera: {
+    label:'玄岩火山口', x:203, z:145, seed:1504, zone:'stacks',
+    banks:[
+      [[-1,19,4],[-12,14,7],[-17,3,8],[-14,-10,8],[-4,-15,10],
+       [9,-14,7],[16,-7,7],[16,4,6],[12,11,4]],
+      [[-27,-6,2],[-23,-4,3.5]],
+    ],
+    groves:[[-16,10,-.72,.9,1],[-10,16,.2,.83,0],[16,5,1,.79,0]],
+  },
+  gardens: {
+    label:'绯珊浅滩', x:46, z:246, seed:365, zone:'coral',
+    banks:[
+      [[-28,4,1.3],[-19,0,3],[-15,0,2],[-10,-6,3.5],[-11,-14,1]],
+      [[-6,11,1],[1,10,3.6],[8,6,2],[12,2,1]],
+      [[5,-14,2],[12,-9,4.2],[20,-9,2.7],[26,-5,1.4]],
+      [[23,9,1.5],[26,5,1.1]],
+    ],
+    groves:[],
+  },
+  wreck: {
+    label:'沉舟沙洲', x:-186, z:151, seed:661, zone:'coral',
+    banks:[
+      [[-24,-12,1.2],[-21,-5,2.2],[-14,-1,4],[-6,0,5],[6,0,5.4],[16,-3,4],[22,-7,1]],
+      [[12,9,1],[16,7,1.45]],
+    ],
+    groves:[[12,-3,-.33,.7,0]],
+  },
+  spires: {
+    label:'三峰石林', x:-319, z:-7, seed:238, zone:'stacks',
+    banks:[
+      [[-20,-11,2],[-16,-6,6],[-12,2,8],[-14,13,3]],
+      [[-3,-21,2],[3,-14,6],[11,-10,4]],
+      [[5,15,4],[12,9,7],[20,7,4],[24,0,2]],
+      [[-5,22,2]],
+    ],
+    groves:[],
+  },
+} as const satisfies Record<string,Site>
 
-// A cell owns a whole curved chain. Rotate it before translating its bounding
-// box, so even neighbouring cells leave a channel and don't need each other's state.
-export function chainAt(i: number, j: number): Site[] {
-  const key = i + '/' + j
-  if (!i && !j) return [{ key, x:0, z:0, seed:357, angle:0, zone:'tropics', primary:true }]
-  const zone = bank(i,j)
-  if (!zone) return []
-  const rand = randomFrom(hash(i,j) ^ 0x3c87d3ab)
-  const approach = Math.abs(i) + Math.abs(j) === 1
-  const count = approach ? 4 : rand() < .12 ? 1 : 2 + Math.floor(rand()*4)
-  const angle = approach ? Math.atan2(i,-j) + (rand()-.5)*.6 : rand()*Math.PI*2
-  const bend = (rand() < .5 ? -1 : 1) * (.35 + rand()*.43)
-  const chain: Site[] = []
-  for (let k=0; k<count; k++) {
-    const side = k % 2 ? 1 : -1
-    const step = Math.ceil(k/2)
-    const prev = chain[Math.max(0,k-2)]
-    const turn = angle + side * (step - .5) * bend
-    const spacing = side * (83 + rand()*19)
-    const x = prev ? prev.x + Math.cos(turn)*spacing : 0
-    const z = prev ? prev.z + Math.sin(turn)*spacing : 0
-    if (chain.some(p => Math.hypot(p.x-x,p.z-z) < 81 ||
-      Math.abs(p.x-x)>cellSize-88 || Math.abs(p.z-z)>cellSize-88)) break
-    chain.push({ x,z, key:key+'/'+k, seed:hash(i*7+k,j), zone, primary:k===0,
-      angle:turn + (rand()-.5)*1.1 })
-  }
-  function origin(index: number, offsets: number[]) {
-    const margin = cellSize/2 - 44
-    const low = -margin - Math.min(...offsets)
-    const high = margin - Math.max(...offsets)
-    return index*cellSize + low + rand()*(high-low)
-  }
-  const x = origin(i,chain.map(p=>p.x)), z = origin(j,chain.map(p=>p.z))
-  for (const p of chain) {
-    p.x += x
-    p.z += z
-  }
-  return chain
+export type IslandId = keyof typeof islands
+export const approaches: Record<Zone,IslandId> = {
+  tropics:'ribbon', coral:'gardens', stacks:'spires', mangroves:'estuary',
 }

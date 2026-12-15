@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createAtlasPainter } from '../src/atlas-painter.ts'
-import { placesAt } from '../src/places.ts'
+import { worldPlaces } from '../src/places.ts'
 import { launch } from '../src/sailing.ts'
 
 // Record real projection and terrain work without a DOM or a WebGL context.
@@ -51,12 +51,12 @@ test('atlas uses CSS-space hit tests, discards stale views and reuses sampled co
   assert.equal(painter.pick(340,212.5).label,'月牙环礁')
   assert.equal(painter.pick(340-42*1.6,212.5-11*1.6).label,'礁岩灯塔')
   assert.equal(painter.pick(96,388),undefined)
-  const p=placesAt(-1,0)[0]
+  const p=worldPlaces.find(p=>p.key==='spires')
   const view={x:p.x,z:p.z,scale:1.65}
   painter.draw(view,boat)
   flush()
   const tileCount=images()
-  assert.deepEqual(painter.pick(340,212.5),{x:p.x,z:p.z,label:'岩柱海域'})
+  assert.deepEqual(painter.pick(340,212.5),{x:p.x,z:p.z,label:'三峰石林'})
   painter.draw({...view,x:p.x+1},boat)
   flush()
   assert.equal(images(),tileCount)

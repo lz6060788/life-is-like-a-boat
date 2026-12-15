@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cellSize, islandAt } from '../src/archipelago.ts'
+import { worldPlaces } from '../src/places.ts'
+import { limitPoint, seaEdgeDistance, seaLevel, seaRadius } from '../src/sea-bounds.ts'
 import { launch, sail } from '../src/sailing.ts'
 
 const speed = boat => Math.hypot(boat.vx, boat.vz)
@@ -10,33 +11,59 @@ function drive(boat, duration, input, islands = [], fps = 60) {
   for (let i = 0; i < duration * fps; i++) sail(boat, controls, islands, 1 / fps)
 }
 
-test('revisiting distant cells in a different order reproduces their geography', () => {
-  function sample(i, j) {
-    const island = islandAt(i, j)
-    if (!island) return null
-    const { coast, height, ...details } = island
-    const terrain = []
-    for (let x = -island.radius; x < island.radius; x += 3) {
-      const z = x / 2
-      const d = coast(x, z), y = height(x, z)
-      assert.ok(Number.isFinite(d) && Number.isFinite(y))
-      assert.ok(d * y <= 0, 'land must be above the waterline')
-      terrain.push([d, y])
-    }
-    return { ...details, terrain }
+test('the sea boundary preserves bearings and uses the same metric on all approaches', () => {
+  const origin = { x: 0, z: 0 }
+  assert.deepEqual(limitPoint(origin),origin)
+  assert.ok(Number.isFinite(seaEdgeDistance(origin)))
+  for (let i=0; i<24; i++) {
+    const a = i * Math.PI / 12
+    const x = seaRadius.x*Math.cos(a), z = seaRadius.z*Math.sin(a)
+    const edge = limitPoint({x:x*3,z:z*3})
+    assert.ok(Math.hypot(edge.x-x,edge.z-z)<1e-9)
+    const f = 1 - 20 / Math.hypot(x,z)
+    const p = {x:x*f,z:z*f}
+    assert.deepEqual(limitPoint(p),p)
+    assert.ok(Math.abs(seaEdgeDistance(p)-20)<1e-9)
+    assert.ok(seaEdgeDistance({x:x*2,z:z*2})<0)
   }
-  const cells = Array.from({ length: 41 }, (_, i) => [17 * (i - 20), -39 * (i - 20)])
-  const visited = cells.map(([i,j]) => sample(i,j))
-  assert.ok(visited.includes(null), 'leave some stretches of open ocean')
-  const islands = visited.filter(Boolean)
-  assert.ok(islands.some(isle => isle.x < -100 * cellSize))
-  assert.ok(islands.some(isle => isle.x > 100 * cellSize))
-  assert.ok(new Set(islands.map(isle => isle.radius)).size > 2)
-  assert.deepEqual(cells.reverse().map(([i,j]) => sample(i,j)), visited.reverse())
+})
+
+test('outbound sailing eases to a stop without bouncing or trapping the stern', () => {
+  for (const fps of [20,60,144]) {
+    const b = { ...launch(), x:0,z:24-seaRadius.z,yaw:0,vz:-10.4 }
+    let lowest = b.z, previous = speed(b)
+    for (let i=0;i<fps*10;i++) {
+      drive(b,1/fps,forward,[],fps)
+      assert.ok(b.z<=lowest && b.z>=-seaRadius.z)
+      assert.ok(speed(b)<=previous+1e-9 && previous-speed(b)<6/fps)
+      previous = speed(b)
+      lowest = b.z
+    }
+    assert.ok(seaEdgeDistance(b)<.02 && speed(b)<.02)
+    drive(b,2,{thrust:-1},[],fps)
+    assert.ok(b.vz>3 && seaEdgeDistance(b)>3)
+  }
+})
+
+test('the current preserves a tangent course and contains diagonal approaches', () => {
+  const b = { ...launch(), x:seaRadius.x,z:0,yaw:0,vz:-10.4 }
+  drive(b,1,forward)
+  assert.ok(b.z<-10 && speed(b)>10 && seaLevel(b)<=1+1e-12)
+  drive(b,1,{...forward,turn:-1})
+  assert.ok(b.vx < -4 && seaEdgeDistance(b)>2)
+  for (const sign of [-1,1]) {
+    const boat = { ...launch(), x:0,z:0,yaw:sign*Math.PI/4 }
+    drive(boat,35,forward)
+    assert.ok(seaLevel(boat)>.85)
+    for (let i=0;i<100;i++) {
+      drive(boat,.2,forward)
+      assert.ok(seaLevel(boat)<=1+1e-12)
+    }
+  }
 })
 
 test('a southerly heading from spawn clears the lagoon without touching land', () => {
-  const home = islandAt(0, 0)
+  const home = worldPlaces[0]
   const b = { ...launch(), yaw: Math.PI }
   for (let i = 0; i < 30 * 10 && b.z < home.radius; i++) {
     drive(b, 1/30, forward, [home], 30)
@@ -82,7 +109,7 @@ test('turning moves the boat in an arc and is consistent across frame rates', ()
 })
 
 // A translated island catches collisions accidentally computed in world space.
-const offshore = { x: -8 * cellSize, z: 7 * cellSize, radius: 40, coast: () => 20, rocks: [] }
+const offshore = { x: -180, z: 155, radius: 40, coast: () => 20, rocks: [] }
 for (const [name, feature] of [
   ['shore', { coast: (_, z) => z }],
   ['rock', { rocks: [{ x: 0, z: 0, radius: 1 }] }],

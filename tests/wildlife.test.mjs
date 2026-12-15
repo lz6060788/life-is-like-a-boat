@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Scene } from 'three'
 import { launch } from '../src/sailing.ts'
-import { placesAt } from '../src/places.ts'
+import { worldPlaces as area } from '../src/places.ts'
 import { randomFrom } from '../src/noise.ts'
 import { createWildlife, previewAt } from '../src/wildlife/index.ts'
 import { depthSampler, whalePass } from '../src/wildlife/habitat.ts'
@@ -18,8 +18,6 @@ import { createWhaleShark } from '../src/wildlife/whale-shark.ts'
 import { createFlamingos } from '../src/wildlife/flamingos.ts'
 
 const deep = () => 13
-const area = []
-for (let i=-2; i<=2; i++) for (let j=-2; j<=2; j++) area.push(...placesAt(i,j))
 const depth = depthSampler(area)
 const active = (wildlife,name) => wildlife.swimmers?.getObjectByName(name)
 const geometry = e => e.body.children[0].geometry
@@ -32,7 +30,7 @@ function highest(e) {
 }
 
 test('swimming depth respects the pier, rocks, sea arch, lagoon and open channel', () => {
-  const home = placesAt(0,0)[0]
+  const home = area[0]
   assert.equal(depth(home.pier.x,home.pier.z + 3),0)
   assert.equal(depth(-10.3,-10.1),0)
   assert.equal(depth(8.7,59),0)

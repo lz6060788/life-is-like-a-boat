@@ -1,6 +1,6 @@
 import type { Vessel } from './sailing'
-import type { Place } from './places'
-import { bearingTo, homePort, mapRange, paintCoast, survey, type Waypoint } from './cartography'
+import { worldPlaces as places } from './places'
+import { bearingTo, homePort, mapRange, paintCoast, drawCurrent, type Waypoint } from './cartography'
 
 const tau = Math.PI*2
 const radius = 73
@@ -28,8 +28,6 @@ export function createMinimap(button: HTMLButtonElement) {
   // Cache small, local depth rasters by stable island key. Moving or turning
   // the boat only translates these patches, without triggering a WebGL pass.
   const tiles = new Map<string, HTMLCanvasElement>()
-  let places: Place[] = []
-  let cx = Infinity, cz = Infinity
   function coasts(b: Vessel, scale: number) {
     for (const p of places) {
       const x = (p.x-b.x)*scale, y = (p.z-b.z)*scale, r = p.radius*scale
@@ -162,19 +160,13 @@ export function createMinimap(button: HTMLButtonElement) {
     z=b.z
     yaw=b.yaw
     previous=target
-    if (Math.abs(x-cx)>120 || Math.abs(z-cz)>120) {
-      cx=x
-      cz=z
-      places = survey(b,930,930).places
-      const keys = new Set(places.map(p=>p.key))
-      for (const key of tiles.keys()) if (!keys.has(key)) tiles.delete(key)
-    }
     const range = mapRange(b,places), scale = radius/range
     ctx.clearRect(-90,-90,180,180)
     ctx.save()
     ctx.beginPath()
     ctx.arc(0,0,81,0,tau)
     ctx.clip()
+    drawCurrent(ctx,-b.x*scale,-b.z*scale,scale)
     coasts(b,scale)
     ctx.save()
     ctx.rotate(yaw)

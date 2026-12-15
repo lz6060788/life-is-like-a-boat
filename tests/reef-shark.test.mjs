@@ -1,13 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { placesAt } from '../src/places.ts'
+import { worldPlaces as area } from '../src/places.ts'
 import { launch } from '../src/sailing.ts'
 import { depthSampler } from '../src/wildlife/habitat.ts'
 import { createReefShark } from '../src/wildlife/reef-shark.ts'
 
 const boat={...launch(),x:0,z:-63,yaw:-.95}
-const area=[]
-for(let i=-2;i<=2;i++) for(let j=-2;j<=2;j++) area.push(...placesAt(i,j))
 const water=depthSampler(area)
 
 function top(shark) {

@@ -1,70 +1,67 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cellSize, chainAt, zones, approaches } from '../src/regions.ts'
-import { placesAt, regionalStart, regionAt, names } from '../src/places.ts'
+import { islands, approaches } from '../src/regions.ts'
+import { worldPlaces, homePlaces, regionalStart, regionAt, names } from '../src/places.ts'
+import { seaRadius, seaLevel, seaEdgeDistance } from '../src/sea-bounds.ts'
+import { survey } from '../src/cartography.ts'
 import { createStacks } from '../src/stacks.ts'
 import { createMangroves } from '../src/mangroves.ts'
 
-test('chains leave room for channels, even at a cell boundary', () => {
-  const seen = new Set(), types = new Set()
-  let empty = 0, lone = 0, groups = 0
-  for (let i=-24; i<=24; i++) for (let j=-24; j<=24; j++) {
-    const chain = chainAt(i,j)
-    if (!chain.length) empty++
-    else if (chain.length === 1) lone++
-    else groups++
-    for (const [k,p] of chain.entries()) {
-      types.add(p.zone)
-      assert.equal(p.zone,chain[0].zone)
-      assert.ok(!seen.has(p.key))
-      seen.add(p.key)
-      assert.ok(Math.max(Math.abs(p.x-i*cellSize),Math.abs(p.z-j*cellSize)) <= cellSize/2-44)
-      for (const q of chain.slice(0,k)) assert.ok(Math.hypot(q.x-p.x,q.z-p.z)>=80)
-    }
-    assert.deepEqual(chain,chainAt(i,j))
-  }
-  assert.deepEqual(types,new Set(Object.keys(zones)))
-  assert.ok(empty>350 && lone>70 && groups>1000)
-})
-
-test('open water predominates without losing reachable island chains', () => {
-  const places = []
-  const radius = Math.ceil(2700/cellSize)
-  for (let i=-radius; i<=radius; i++) for (let j=-radius; j<=radius; j++) {
-    places.push(...placesAt(i,j).filter(p=>p.landmark!=='dolphins'))
-  }
-  // 5 km square, one sample per 20 m. Measure clearance from centres, not land area.
-  let open = 0, count = 0
-  for (let x=-2490; x<2500; x+=20) for (let z=-2490; z<2500; z+=20) {
+test('one finite set of named islands fits the current and leaves open lanes',()=>{
+  assert.equal(new Set(worldPlaces.map(p=>p.key)).size,worldPlaces.length)
+  assert.equal(new Set(worldPlaces.map(p=>p.label)).size,worldPlaces.length)
+  assert.equal(worldPlaces.length,homePlaces.length+Object.keys(islands).length)
+  assert.deepEqual(survey({x:0,z:0},1e6,1e6).places,worldPlaces)
+  assert.equal(survey({x:1000,z:0},300,300).places.length,0)
+  let open=0,count=0
+  for (let x=-seaRadius.x;x<=seaRadius.x;x+=5) for (let z=-seaRadius.z;z<=seaRadius.z;z+=5) {
+    if (seaLevel({x,z})>1) continue
     count++
-    if (!places.some(p=>(p.x-x)**2+(p.z-z)**2<=75**2)) open++
+    if (worldPlaces.every(p=>Math.hypot(p.x-x,p.z-z)>55)) open++
   }
-  assert.ok(open/count>.73 && open/count<.9)
-  // South of the arch, a clear run before reaching the coral bank.
-  for (let z=136; z<300; z+=2) {
-    assert.ok(places.every(p=>Math.hypot(p.x-2,p.z-z)>75))
-    if (z>=176 && z<=270) assert.equal(regionAt(2,z,places),'深蓝外洋')
+  assert.ok(open/count>.73,open/count)
+  for (const p of worldPlaces) {
+    assert.ok(seaEdgeDistance(p)>p.radius+20)
+    assert.equal(regionAt(p.x,p.z),p.label)
+    for (const g of p.sites) assert.ok(p.coast(g.x,g.z)<-1)
+  }
+  for (let z=120;z<=330;z++) assert.ok(worldPlaces.every(p=>p.coast(2-p.x,z-p.z)>4))
+  assert.equal(regionAt(2,151),'深蓝外洋')
+  assert.equal(regionAt(2,330),'外海环流')
+})
+
+test('each coast has a repeatable shape with matching water depth',()=>{
+  const outlines = new Set()
+  for (const p of worldPlaces) {
+    if (p.landmark) continue
+    let outline=''
+    for (let x=-36;x<=36;x++) for (let z=-36;z<=36;z++) {
+      const d=p.coast(x,z), h=p.height(x,z)
+      assert.ok(Number.isFinite(h) && d*h<=0,p.label)
+      outline+=d<0?'#':' '
+    }
+    assert.ok(outline.includes('#') && !outlines.has(outline))
+    outlines.add(outline)
   }
 })
 
-test('all regional departures use the same navigable world, with stable local names', () => {
-  const home = placesAt(0,0)
-  assert.equal(regionAt(0,0,home),'月牙环礁')
-  for (const p of home.slice(1)) assert.equal(regionAt(p.x,p.z,home),names[p.landmark])
+test('every direct approach begins in clear water and carries a unique name',()=>{
+  for (const p of homePlaces.slice(1)) assert.equal(p.label,names[p.landmark])
   assert.equal(regionalStart('constructor'),undefined)
-  for (const [zone, cell] of Object.entries(approaches)) {
-    const {x,z} = regionalStart(zone)
-    const places = placesAt(...cell)
-    assert.equal(regionAt(x,z,places),zones[zone])
-    assert.ok(places.every(p=>p.coast(x-p.x,z-p.z)>4))
-    assert.ok(Math.hypot(x,z)<550)
-    assert.deepEqual(places.map(p=>p.key),chainAt(...cell).map(p=>p.key))
+  for (const [zone,key] of Object.entries(approaches)) {
+    assert.deepEqual(regionalStart(zone),regionalStart(key))
+  }
+  for (const [key,site] of Object.entries(islands)) {
+    const {x,z}=regionalStart(key)
+    assert.equal(regionAt(x,z),site.label)
+    assert.ok(seaLevel({x,z})<.95)
+    assert.ok(worldPlaces.every(p=>p.coast(x-p.x,z-p.z)>4))
   }
 })
 
 test('rock formations and root canopies are repeatable and stay inside the shadow volume', () => {
   for (const [zone,build] of [['stacks',createStacks],['mangroves',createMangroves]]) {
-    const isle = placesAt(...approaches[zone])[0]
+    const isle = worldPlaces.find(p=>p.key===approaches[zone])
     const vertices = () => build(isle).children[0].geometry.getAttribute('position').array
     const points = vertices()
     assert.ok(points.length>3000)

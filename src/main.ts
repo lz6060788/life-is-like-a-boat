@@ -145,7 +145,7 @@ function loop(now: number) {
   const pitch = (.72 + smooth(.29,.95,zoom)*.139) + smooth(1,1.65,zoom)*.12
   renderView(focusX,focusZ,pitch,distance,distance*.3,distance*2.4+40,time)
   wildlife.update(dt,b,daylight)
-  ui.show(b, speed, regionAt(b.x, b.z, world.habitat))
+  ui.show(b, speed, regionAt(b.x, b.z))
   ocean.render(worldScene,time,boat.root,wildlife.swimmers,daylight.phases)
   if (refresh) {
     refresh = false
