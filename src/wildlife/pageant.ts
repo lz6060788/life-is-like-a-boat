@@ -4,7 +4,7 @@ import { baitball } from './baitball.ts'
 import { ternShape } from './terns.ts'
 import { phantom } from './phantom.ts'
 import { smooth } from '../noise.ts'
-import { motes } from '../wonders/model.ts'
+import { vent } from './vent.ts'
 import { strength, type Moment } from '../events.ts'
 import type { Daylight } from '../daylight.ts'
 import type { Point } from '../archipelago.ts'
@@ -54,31 +54,6 @@ function flight(root:THREE.Group):Pose {
       })
     }
     pos.needsUpdate=true
-  }
-}
-
-function vent(root:THREE.Group):Pose {
-  const jet=motes(315,0xd9fcff)
-  root.add(jet.mesh)
-  return (t,fade,hull)=>{
-    const clear=smooth(.85,3.5,Math.hypot(hull.x,hull.z))
-    const pulse=.14+.86*smooth(-.62,.86,sin(t*1.52+.09))
-    jet.animate(t,(o,i)=>{
-      const a=i*2.4, u=(t*(.68+.13*sin(i))+i*.618)%1
-      if(i<211) {
-        const r=(.17+.86*u*u)*(.96+.58*cos(a*23))
-        const height=clear*fade*pulse*(.65+.35*sin(i))*5.6
-        o.position.set(cos(a)*r,4*height*u*(1-u)-.11,sin(a)*r)
-        const s=.139*fade*(.75+.25*sin(i*43))*(1-u*u)
-        o.scale.set(s,s*(1+height*.48*(1-u)),s)
-      } else {
-        const r=(t*.53+i*.031+.28*sin(i*72.11))%1
-        o.position.set(cos(a)*3.8*r,.045,sin(a)*3.8*r)
-        const s=.13*fade*(1-r)*(.83+.3*sin(i))
-        o.scale.set(s,.31*s,2.8*s)
-        o.rotation.y=-a
-      }
-    })
   }
 }
 

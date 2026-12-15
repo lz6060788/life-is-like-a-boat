@@ -301,6 +301,19 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
     }
     foam+=spray*moving*eventData.w;
   }
+  if(eventKind==EVENT_VENT) {
+    float age=eventData.z;
+    float r=length(offset+.18*normal)+.23*(grains-.5);
+    float force=eventData.w*smoothstep(.93,3.41,length(hull.xy-eventData.xy));
+    float heat=smoothstep(1.,7.,age)*(1.-smoothstep(11.,14.,age))
+        +.6*smoothstep(13.,14.5,age)*(1.-smoothstep(15.,18.,age));
+    float boil=heat*(1.-smoothstep(.54,2.36,r))*(.49+.6*grains+.56*caustic);
+    // Pressure front, spray returning from the main column and the afterburst.
+    float ripples=.71*wash(r,age-3.5,.59,grains)+wash(r,age-7.,1.1,grains)
+        +wash(r,age-10.3,1.18,grains)+wash(r,age-12.1,.89,grains)
+        +wash(r,age-14.,.61,grains)+wash(r,age-16.5,.78,grains);
+    foam+=force*moving*(1.-exp(-.79*(boil+.88*ripples)))*smoothstep(.1,.8,d);
+  }
   result = mix(result, foamLight, saturate01(foam));
   // Contact shade at the actual waterline follows the yaw of the boat.
   vec2 local = mat2(hull.w,hull.z,-hull.z,hull.w) * (p - hull.xy);

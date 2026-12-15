@@ -18,6 +18,7 @@ import { createBasalt } from './basalt'
 import { banks, channel, submergedY } from './wonders/banks'
 import { reefArt } from './wonders/reef-art'
 import { waterfall } from './wonders/falls'
+import { ventBed } from './wonders/vent-bed'
 
 const soil = new THREE.Color('#fbe8c4')
 const damp = new THREE.Color('#d3bd99')
@@ -191,7 +192,7 @@ function* build(isle: Place, root: THREE.Group) {
     root.add(scatter(isle))
     yield
     if (isle.key === 'spires') root.add(createStacks(isle),waterfall(isle))
-    if (isle.key === 'caldera') root.add(createBasalt(isle))
+    if (isle.key === 'caldera') root.add(createBasalt(isle),ventBed(isle))
     if (isle.key === 'windmill') root.add(createWindmill(isle))
     if (isle.key === 'ruins') root.add(createRuins(isle))
     if (isle.key === 'wreck') root.add(createShipwreck(isle))

@@ -57,6 +57,29 @@ test('sardine columns gather from open sea and separate before diving out of sig
   assert.deepEqual(sample(15),middle)
 })
 
+test('the geyser boils, erupts, falls back, then clears after a smaller burst',()=>{
+  const cast=createPageant(), p=sampleEvent('vent'), light=new Daylight('day')
+  light.hold(12)
+  function height(age) {
+    const scene=cast({...p,age},boat,light)
+    const root=scene.children.find(o=>o.isGroup)
+    const jet=root.children.find(m=>m.geometry.attributes.flow)
+    if(!jet.visible) return 0
+    const g=jet.geometry
+    let top=0
+    for(let i=0;i<g.drawRange.count;i++) top=Math.max(top,g.attributes.position.getY(g.index.getX(i)))
+    return top
+  }
+  assert.equal(height(2),0)
+  assert.ok(height(5)>0 && height(5)<2)
+  const peak=height(9.3)
+  assert.ok(peak>10 && peak<13)
+  assert.equal(height(13.7),0)
+  assert.ok(height(15.3)>4 && height(15.3)<peak)
+  assert.equal(height(21),0)
+  assert.equal(height(9.3),peak)
+})
+
 test('animal events require room and their batches are released after the last pass',()=>{
   const cast=createPageant(), light=new Daylight('day')
   for(const id of ['breach','baitball','flight','vent','phantom']) {
