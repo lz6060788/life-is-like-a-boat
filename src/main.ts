@@ -17,6 +17,7 @@ import { cameraFocus, cameraPose, followPose } from './atlas-view'
 import { banks, wonders } from './wonders/banks'
 import { createEvents, eventFocus, events, eventIds } from './events'
 import { createPageant } from './wildlife/pageant'
+import { createFishing } from './fishing'
 
 const canvas = document.querySelector<HTMLCanvasElement>('#sea')!
 const loading = document.getElementById('loading')!
@@ -58,6 +59,8 @@ if (departure) Object.assign(b,departure)
 const audio = new SeaAudio()
 const wildlife = createWildlife(worldScene,[...worldPlaces,...banks],preview,undefined,
   (cue,x,z) => audio.cue(cue,x-b.x,z-b.z))
+const fishing = createFishing(()=>b,wildlife.depth,daylight,audio)
+worldScene.add(fishing.root)
 const encounters=createEvents(wildlife.depth)
 const pageant=createPageant()
 encounters.reset(demoId)
@@ -65,7 +68,8 @@ let zoom = wonder ? clamp(wonder.span/58,39/58,1.68) : demoId ? events[demoId].s
 let sailing = !!(preview || departure), refresh = true
 let overview = wonder || (demoId && eventFocus(demoId))
 let focusX = overview?.x ?? (sailing ? b.x : 0), focusZ = overview?.z ?? (sailing ? b.z : 3.6)
-const ui = controls(canvas, audio, zoom, daylight, () => { refresh = true }, name => {
+const ui = controls(canvas, audio, zoom, daylight, fishing, () => { refresh = true }, name => {
+  fishing.reset()
   overview=undefined
   b = launch()
   const route = previewAt(b,name ?? null)
@@ -119,6 +123,7 @@ function loop(now: number) {
     if (document.hidden) return
     if (!browsing) browseTime=time
     browsing=true
+    fishing.root.visible=false
     atlas.frame(elapsed)
     if (atlas.detail) {
       const {x,z}=atlas.view
@@ -141,7 +146,10 @@ function loop(now: number) {
   time += dt
   daylight.advance(dt)
   const input = ui.read(b.yaw)
-  if (input.thrust || input.turn) {
+  const moving = !!(input.thrust || input.turn)
+  const fishingNow = fishing.update(dt,moving)
+  if (fishingNow) input.brake=true
+  if (moving || fishingNow) {
     sailing = true
     overview = undefined
   }
@@ -164,6 +172,7 @@ function loop(now: number) {
   const {pitch,distance} = followPose(zoom,camera.aspect)
   const center = cameraFocus({x:focusX,z:focusZ},camera.aspect,pitch,distance)
   renderView(center.x,center.z,pitch,distance,distance*.3,distance*2.4+40,time,daylight)
+  fishing.draw(boat.root,camera,time,zoom)
   encounters.update(dt,b,daylight.phases.z,wildlife.busy)
   if (demoId && !encounters.current) overview=undefined
   wildlife.update(dt,b,daylight,encounters.reserved)

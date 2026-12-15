@@ -11,7 +11,7 @@ const brass = 0xffc266
 const rope = 0x563827
 
 // Build one flat-shaded mesh for all fixed fittings, including the hull strakes.
-class Joinery {
+export class Joinery {
   private vertices: number[] = []
   private colors: number[] = []
 

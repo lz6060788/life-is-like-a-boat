@@ -1,13 +1,14 @@
 import { clamp } from './noise'
 import type { Helm, Vessel } from './sailing'
 import type { SeaAudio } from './audio'
+import type { Fishing } from './fishing'
 import { createChart } from './chart'
 import { times, type Daylight, type TimeOfDay } from './daylight'
 
 const byId = (id: string) => document.getElementById(id)!
 
 export function controls(canvas: HTMLCanvasElement, audio: SeaAudio, initialZoom: number,
-  daylight: Daylight, redraw: () => void, reset: (route?: string) => number) {
+  daylight: Daylight, fishing: Fishing, redraw: () => void, reset: (route?: string) => number) {
   const help = byId('guide-title').closest('dialog')!
   const stick = byId('stick'), handle = stick.firstElementChild as HTMLElement
   const sound = byId('sound'), full = byId('full')
@@ -60,19 +61,39 @@ export function controls(canvas: HTMLCanvasElement, audio: SeaAudio, initialZoom
   byId('time').onclick = openClock
   clock.onclick = e => { if (e.target===clock) clock.close() }
   clock.onclose = () => byId('time').blur()
+  function fish() {
+    clear()
+    byId('touch-tip').style.opacity = '0'
+    byId('cast').blur()
+    fishing.press()
+  }
+  function toggleCollection() {
+    clear()
+    if(fishing.book.active) fishing.book.close()
+    else fishing.book.open()
+  }
+  byId('cast').onclick=fish
+  byId('collection-open').onclick=toggleCollection
   window.addEventListener('blur', clear)
   document.addEventListener('visibilitychange', clear)
   window.addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || help.open || !byId('atlas').hidden) return
+    if (e.code==='KeyB' && !e.repeat && !clock.open && !chart.active) return toggleCollection()
+    if (fishing.book.active) return
     if (e.code==='KeyT' && !e.repeat && !chart.active) openClock()
     if (clock.open) return
     if (e.code === 'KeyM' && !e.repeat) chart.open()
     if (chart.active) return
     if (e.code === 'KeyR' && !e.repeat) home()
-    if (/^(Arrow(Left|Right|Up|Down)|Key[WASD]|Space)$/.test(e.code)) {
-      if (e.target instanceof HTMLButtonElement && e.code === 'Space') return
+    if(e.code==='Space') {
+      if(e.target instanceof HTMLButtonElement && e.target.id!=='cast') return
       e.preventDefault()
-      keys.add(e.code)
+      if(!e.repeat) fish()
+      return
+    }
+    if (/^(Arrow(Left|Right|Up|Down)|Key[WASD]|ShiftLeft|ShiftRight)$/.test(e.code)) {
+      e.preventDefault()
+      if(!e.repeat) keys.add(e.code)
     }
   })
   window.addEventListener('keyup', e => keys.delete(e.code))
@@ -168,7 +189,7 @@ export function controls(canvas: HTMLCanvasElement, audio: SeaAudio, initialZoom
   })
   const key = (a: string,b: string) => Number(keys.has(a) || keys.has(b))
   function read(yaw: number): Helm {
-    const brake = keys.has('Space')
+    const brake = keys.has('ShiftLeft') || keys.has('ShiftRight')
     const reach = Math.hypot(dx,dy)
     if (reach > 6) {
       const delta = Math.atan2(dx, -dy / .75) - yaw
@@ -202,5 +223,5 @@ export function controls(canvas: HTMLCanvasElement, audio: SeaAudio, initialZoom
     audio.update(0)
   }
   return { read, show, explore, get target() { return chart.target }, get zoom() { return zoom },
-    get paused() { return help.open || chart.active || clock.open || document.hidden } }
+    get paused() { return help.open || chart.active || clock.open || fishing.book.active || document.hidden } }
 }

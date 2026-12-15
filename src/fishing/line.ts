@@ -3,7 +3,7 @@ import type { WaterDepth } from '../wildlife/types.ts'
 
 export type Stage = 'idle' | 'cast' | 'wait' | 'nibble' | 'bite' | 'reel' | 'miss'
 export const windowSeconds = 2
-const durations = { idle: Infinity, cast: .65, wait: 0, nibble: 1, bite: windowSeconds, reel: .68, miss: .65 }
+export const durations = { idle: Infinity, cast: .65, wait: 0, nibble: 1, bite: windowSeconds, reel: .68, miss: .65 }
 const next: Record<Stage, Stage> = {
   idle: 'idle', cast: 'wait', wait: 'nibble', nibble: 'bite', bite: 'miss', reel: 'idle', miss: 'idle',
 }

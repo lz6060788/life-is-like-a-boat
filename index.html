@@ -8,7 +8,7 @@
   <link rel="icon" type="image/svg+xml" href="./sail.svg">
 </head>
 <body>
-  <canvas id="sea" aria-label="自由航行的海域，使用 W S 进退，A D 转向，或拖动屏幕驾驶"></canvas>
+  <canvas id="sea" aria-label="使用 W S 进退、A D 转向或拖动驾驶，空格抛竿，船旁出现感叹号后按空格收竿"></canvas>
   <header class="location">
     <svg class="mark" viewBox="0 0 52 52" fill="currentColor" aria-hidden="true">
       <path d="M24 3C23 14 16 24 7 29q9-3 17-1zM27 8q5 13 15 21-6-2-15 1zM5 32q17 5 42-1l-7 7c-8-3-10 4-18 1s-8-1-12-1z"/>
@@ -64,6 +64,47 @@
   </footer>
   <div id="touch-tip">拖动航行 · 双指缩放</div>
   <div id="stick" hidden><div></div></div>
+  <div id="fishing">
+    <div id="tackle">
+      <button id="cast" aria-keyshortcuts="Space" title="抛竿或收竿（空格）">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(31 12 12)">
+          <path d="M12 2v4m0 10v5"/><ellipse cx="12" cy="11" rx="4" ry="5.5" fill="currentColor"/>
+          <path d="M8 10q4 1 8 0" stroke="#d36142" stroke-width="2.8"/>
+        </g><path d="M2 19q2.5 2 5 0t5 0 5 0 5 0"/></svg>
+        <span id="cast-label" aria-live="polite">抛竿</span><kbd aria-hidden="true">空格</kbd>
+      </button>
+      <button id="collection-open" aria-keyshortcuts="B" title="渔获图鉴 (B)" aria-label="渔获图鉴" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15M5 8q2-.2 4 1m-4 3q2-.2 4 1m6-4q2-1.2 4-1"/></svg>图鉴
+      </button>
+    </div>
+    <div id="bite" hidden aria-hidden="true">
+      <svg viewBox="0 0 54 60"><path d="M19 48 27 59 35 48" fill="#093748"/>
+        <circle cx="27" cy="27" r="26" fill="#093748"/>
+        <circle cx="27" cy="27" r="22" fill="#e16d43" stroke="#ffdf8e" stroke-width="3.6" pathLength="1" stroke-dasharray="1" transform="rotate(-90 27 27)"/>
+        <path fill="#fff8df" d="M24 12q3-2 6 0l-1 18h-4Z"/><circle cx="27" cy="37" r="3.3" fill="#fff8df"/>
+      </svg>
+    </div>
+    <div id="catch-toast" role="status" hidden>
+      <img alt="" hidden><div><strong></strong><span></span><small hidden></small></div>
+    </div>
+  </div>
+  <dialog id="collection" aria-labelledby="collection-title">
+    <div class="book-top">
+      <svg viewBox="0 0 64 44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M3 19Q23-3 48 17L60 8 57 20 60 31 48 23Q22 41 3 19ZM18 10Q27 19 18 29M23 10 31 4 41 13M25 19l10 4-7-9"/>
+        <circle cx="13" cy="17" r="2.1" fill="currentColor"/><path d="M7 36q6 5 12 0t12 0 12 0 12 0"/>
+      </svg>
+      <h2 id="collection-title">渔获图鉴</h2>
+      <div class="book-progress">已发现 <b id="found"></b><span id="caught"></span></div>
+      <button class="dismiss" aria-label="关闭图鉴" autofocus><svg viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button>
+    </div>
+    <div id="portraits"></div>
+    <div class="book-foot"><span>悬停或点按头像查看详情</span><span><i></i>已捕获</span></div>
+    <div id="specimen" role="tooltip" hidden>
+      <div><strong></strong><small></small></div>
+      <p></p><dl></dl>
+    </div>
+  </dialog>
   <section id="atlas" aria-label="世界地图" hidden>
     <div id="atlas-surface" tabindex="0" aria-label="拖动或用方向键平移，加减键缩放，空格切换海图和实景，Esc 返回航行">
       <canvas id="atlas-canvas"></canvas>
@@ -172,13 +213,16 @@
       <dl>
         <div><dt>前进 · 后退</dt><dd>W / S 或 ↑ / ↓</dd></div>
         <div><dt>左转 · 右转</dt><dd>A / D 或 ← / →</dd></div>
-        <div><dt>快速减速</dt><dd>空格键</dd></div>
+        <div><dt>快速减速</dt><dd>Shift</dd></div>
+        <div><dt>抛竿 · 收竿</dt><dd>空格或点钓鱼按钮</dd></div>
+        <div><dt>渔获图鉴</dt><dd>B 或点图鉴</dd></div>
         <div><dt>拖动掌舵</dt><dd>拖得越远，航速越快</dd></div>
         <div><dt>拉近 · 拉远</dt><dd>滚轮或双指缩放</dd></div>
         <div><dt>近海 · 远海导航</dt><dd>M 或点小地图</dd></div>
         <div><dt>自由浏览世界地图</dt><dd>G 或地球按钮</dd></div>
         <div><dt>返回月牙环礁</dt><dd>R</dd></div>
       </dl>
+      <p>抛竿后等船旁出现感叹号，2 秒内收竿。重新掌舵或前进会结束垂钓。</p>
       <button type="button" class="guide-link" id="watch">
         <svg viewBox="0 0 24 24"><path d="M2 7q7 0 10 7Q14 7 22 5M12 14v2"/><path d="M3 20q2-2 5 0t5 0 5 0"/></svg>
         <span>动物观赏航线</span>
