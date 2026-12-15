@@ -54,8 +54,8 @@ function garden(m:Model,p:Place) {
   }
 }
 
-export function reefArt(place:Place) {
-  if(place.key==='atlantis') return atlantis(place)
+export function* buildReefArt(place:Place) {
+  if(place.key==='atlantis') return yield* atlantis(place)
   if(place.key==='whalefall') return whalefall(place)
   if(place.key==='sandfall') return sandfall(place)
   const group=new THREE.Group(), m=sculpture()

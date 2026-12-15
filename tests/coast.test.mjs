@@ -49,7 +49,7 @@ function checkCoverage(sun,axis) {
         const { camera, range } = setupCamera(sun,x,z,aspect,zoom,axis)
         for (const u of [-1,1]) for (const v of [-1,1]) {
           const ray = new Vector3(u,v,.5).unproject(camera).sub(camera.position)
-          for (const y of [-5,0,12]) {
+          for (const y of [-11,-5,0,12]) {
             const p = camera.position.clone().addScaledVector(ray, (y-camera.position.y)/ray.y)
             assert.ok(Math.hypot(p.x - x, p.z - z) <= range + 1e-5)
             const clip = p.project(sun.shadow.camera)

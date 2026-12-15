@@ -138,12 +138,13 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
     normal*=1.-.93*calm;
     longwave*=1.-.89*calm;
   }
-  // Invert submergedY for optical depth.
-  float d = depth > .72 ? .72 + (depth - .72) / .28 : max(depth, 0.);
-  vec2 district=p-sunkenCity.xy;
+  // The city retains its true relief and perspective. Test the ray at the
+  // floor so that the shoreline of the mask does not shift while zooming.
+  vec2 district=p-sunkenCity.xy+ray.xz*(min(depth,13.)/-ray.y);
   float distant=dot(district,district)/(sunkenCity.z*sunkenCity.z);
-  float city=(1.-smoothstep(.6,1.,distant))*smoothstep(1.3,3.,d);
-  vec2 uv = vUv + normal * min(.105+.093*city, .067 * d) / (pixels * pixelScale);
+  float city=(1.-smoothstep(.75,1.,distant))*smoothstep(.75,1.9,depth);
+  float d = depth > .72 ? .72 + (depth - .72) / mix(.28,1.,city) : max(depth, 0.);
+  vec2 uv = vUv + normal * min(.105+.057*city, .067 * d) / (pixels * pixelScale);
   float occluder = -eye.y - ray.y * viewDepth(uv);
   if (occluder < 0.) uv = vUv;
 
@@ -185,13 +186,18 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   result += (1. - openWater) * smoothstep(1.8,3.5,d) * shade * vec3(.01,.043,.056);
   result += .022 * vec3(.76,1.,1.) * caustic * bay * (1. - openWater);
   if(city>0.) {
-    float deep=occluder<0. ? d : .72+(occluder-.72)/.28;
-    float silt=seaNoise(.026*district+.27*flow+.017*longwave);
-    float clear=(1.-smoothstep(3.6,10.2,deep))*(.18+.32*silt+.09*caustic);
-    vec3 stone=bed*vec3(.42,.83,.96)+vec3(.004,.023,.048)*(1.-.71*night);
-    // Shade the recessed faces and submerged rubble beneath the pale caps.
-    stone*=1.-.39*shade;
-    result=mix(result,mix(sea,stone,clear),city);
+    float deep=occluder<0. ? d : occluder;
+    float silt=seaNoise(.017*district+.22*flow+.009*longwave);
+    float clarity=.27+.34*silt+.10*caustic-.10*smoothstep(.022,.14,pixelScale);
+    float transmission=(1.-smoothstep(3.6,10.65,deep))*clarity;
+    vec3 stone=bed*vec3(.46,.84,.95)+vec3(.004,.023,.048)*(1.-.71*night);
+    // Sediment veils the lower courses. A little caustic light catches the
+    // chipped upper edges while both terraces fade into the same open blue.
+    float patina=seaNoise(.23*district+.02*normal);
+    stone*=.84+.32*patina-.39*shade+.21*caustic;
+    float terrace=1.-smoothstep(8.,11.7,deep);
+    vec3 haze=sea+vec3(.005,.049,.043)*terrace*(.48+lake)*(1.-.68*night);
+    result=mix(result,mix(haze,stone,transmission),city);
   }
   float moving = smoothstep(0.,.7,d);
   if(eventKind==EVENT_LEVIATHAN) {

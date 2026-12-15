@@ -25,14 +25,15 @@ function ossuary(x:number,z:number) {
     +10*smooth(10.5,21,r+1.44*noise(x*.23,z*.15)))
 }
 
-// The old quays are separated by deep channels. Keep the surrounding
-// basin below the turquoise shoal band right through to the open sea.
+// A winding fault cuts the terraces in two. Its shoulders collect sediment
+// and the lowest stretches disappear entirely below the light penetration.
+export const faultX=(z:number)=>9+.31*z+3.9*Math.sin(.16*z+.6)-1.14*Math.sin(.32*z)
 function basin(x:number,z:number) {
   const r=Math.hypot(x,z)
-  const canals=smooth(3.3,1.35,Math.min(Math.abs(r-13),Math.abs(r-29)))
-  const silt=.38*noise(.1*x,.1*z)+.16*noise(.32*x,.32*z)
-  const bed=8.74+.85*smooth(23,49,r)+silt+1.45*canals
-  return -(bed+(13-bed)*smooth(46,60,r+1.6*noise(.2*x,.19*z)))
+  const gap=Math.abs(x-faultX(z)+.7*noise(.38*x,.31*z))
+  const silt=.54*noise(.096*x,.081*z)+.18*noise(.36*x,.38*z)
+  const bed=8.87+silt+1.22*smooth(19,48,r)+3.7*smooth(5.5,1.4,gap)
+  return -Math.min(13,bed+(13-bed)*smooth(42,59,r+3*noise(.12*x,.15*z)))
 }
 const sinBend=(x:number)=>Math.sin(x*.41)
 export function channel(x:number,z:number) {

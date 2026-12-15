@@ -1,8 +1,8 @@
 import { DirectionalLight, PerspectiveCamera, Vector3 } from 'three'
 
-// The depth pass sees a shallow compressed sea floor, dunes, trees and towers.
+// The deepest visible geometry is the uncompressed city below the waves.
 // Project the visible slice of that volume into the sun's coordinate system.
-const heights = [-6, 15]
+const heights = [-12, 15]
 const noon = new Vector3(45, 63, -33).normalize()
 const right = new Vector3(), up = new Vector3()
 const corner = new Vector3()

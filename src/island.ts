@@ -16,7 +16,7 @@ import { createRuins } from './ruins'
 import { createShipwreck } from './shipwreck'
 import { createBasalt } from './basalt'
 import { banks, channel, submergedY } from './wonders/banks'
-import { reefArt } from './wonders/reef-art'
+import { buildReefArt } from './wonders/reef-art'
 import { waterfall } from './wonders/falls'
 import { ventBed } from './wonders/vent-bed'
 
@@ -53,7 +53,8 @@ function* terrain(isle: Place) {
     const x = pos.getX(i) + step * (rand() - .5) * .46
     const z = pos.getZ(i) + step * (rand() - .5) * .46
     const y = height(x, z)
-    pos.setXYZ(i, x, submergedY(y), z)
+    // Keep the fallen architecture and its floor in the same metre scale.
+    pos.setXYZ(i, x, isle.key==='atlantis' ? y : submergedY(y), z)
     const n = noise(x * .66, z * .66)
     const fleck = rand() - .5
     if (y < 0) {
@@ -63,7 +64,9 @@ function* terrain(isle: Place) {
         const basin=smooth(22,11,r+2*n)
         color.lerp(limestone,.7).multiplyScalar(1-basin*(.38+.12*n))
       }
-      if (isle.key==='atlantis') color.lerp(basalt,.76+.18*n)
+      if (isle.key==='atlantis') {
+        color.lerp(basalt,.49+.14*n+.23*noise(.076*x,.08*z)).multiplyScalar(smooth(-12,-8,y))
+      }
       if (isle.key==='sandfall') {
         const edge=channel(x,z)
         const chute=smooth(-6,-1,edge)*smooth(4,1,edge)*smooth(12,7,Math.abs(x))
@@ -183,7 +186,7 @@ function* build(isle: Place, root: THREE.Group) {
   root.add(floor)
   yield
   if (banks.includes(isle)) {
-    root.add(reefArt(isle))
+    root.add(yield* buildReefArt(isle))
   } else if (isle.landmark === 'lighthouse') root.add(createLighthouse())
   else if (isle.landmark === 'arch') root.add(createSeaArch())
   else if (isle.landmark === 'village') root.add(createStilts())
