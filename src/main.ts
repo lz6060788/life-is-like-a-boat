@@ -51,7 +51,7 @@ const world = createWorld(worldScene)
 let b = launch()
 const preview = previewAt(b,query.get('encounter'))
 const wonder = !preview && wonders.find(w=>w.key===query.get('wonder'))
-const departure = wonder ? {x:wonder.x,z:wonder.z+wonder.span*.22,yaw:0}
+const departure = wonder ? {...wonder.boat,yaw:0}
   : demoId ? {x:events[demoId].x,z:events[demoId].z+events[demoId].span*.15,yaw:0}
   : !preview && regionalStart(query.get('region'))
 if (departure) Object.assign(b,departure)
@@ -61,10 +61,12 @@ const wildlife = createWildlife(worldScene,[...worldPlaces,...banks],preview,und
 const encounters=createEvents(wildlife.depth)
 const pageant=createPageant()
 encounters.reset(demoId)
-let zoom = wonder ? wonder.span/58 : demoId ? events[demoId].span/58 : departure ? 1.34 : routeZoom(preview)
+let zoom = wonder ? Math.max(39,wonder.span)/58 : demoId ? events[demoId].span/58 : departure ? 1.34 : routeZoom(preview)
 let sailing = !!(preview || departure), refresh = true
-let focusX = sailing ? b.x : 0, focusZ = sailing ? b.z : 3.6
+let overview = wonder || undefined
+let focusX = overview?.x ?? (sailing ? b.x : 0), focusZ = overview?.z ?? (sailing ? b.z : 3.6)
 const ui = controls(canvas, audio, zoom, daylight, () => { refresh = true }, name => {
+  overview=undefined
   b = launch()
   const route = previewAt(b,name ?? null)
   sailing = !!route
@@ -138,7 +140,10 @@ function loop(now: number) {
   time += dt
   daylight.advance(dt)
   const input = ui.read(b.yaw)
-  if (input.thrust || input.turn) sailing = true
+  if (input.thrust || input.turn) {
+    sailing = true
+    overview = undefined
+  }
   sail(b, input, worldPlaces, dt)
   const speed = Math.hypot(b.vx,b.vz)
   const forwardSpeed = b.vx * Math.sin(b.yaw) - b.vz * Math.cos(b.yaw)
@@ -152,8 +157,8 @@ function loop(now: number) {
   zoom = lerp(zoom,ui.zoom,1-Math.exp(-dt*6.5))
   const track = sailing ? 1 : smooth(1,.52,zoom)
   const follow = 1 - Math.exp(-dt * (sailing ? 2.2 : 4.6))
-  focusX = lerp(focusX, track * (b.x + .65*b.vx), follow)
-  focusZ = lerp(focusZ, lerp(3.6, b.z + .65*b.vz, track), follow)
+  focusX = lerp(focusX, overview?.x ?? track * (b.x + .65*b.vx), follow)
+  focusZ = lerp(focusZ, overview?.z ?? lerp(3.6, b.z + .65*b.vz, track), follow)
   const {pitch,distance} = followPose(zoom,camera.aspect)
   const center = cameraFocus({x:focusX,z:focusZ},camera.aspect,pitch,distance)
   renderView(center.x,center.z,pitch,distance,distance*.3,distance*2.4+40,time,daylight)

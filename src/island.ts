@@ -58,6 +58,11 @@ function* terrain(isle: Place) {
     const fleck = rand() - .5
     if (y < 0) {
       color.copy(damp).lerp(sand, smooth(-.05, -.72, y))
+      if (isle.key==='temple' || isle.key==='whalefall') {
+        const r=isle.key==='temple' ? Math.hypot(x,z) : Math.hypot(Math.max(0,Math.abs(x)-17),1.6*(z-.32*x))
+        const basin=smooth(22,11,r+2*n)
+        color.lerp(limestone,.7).multiplyScalar(1-basin*(.38+.12*n))
+      }
       if (isle.key==='kelp') color.lerp(seaweed,.56+.42*noise(x*.29,z*.31))
       if (isle.key==='sandfall') {
         const edge=channel(x,z)
@@ -185,7 +190,7 @@ function* build(isle: Place, root: THREE.Group) {
   else {
     root.add(scatter(isle))
     yield
-    if (isle.key === 'spires') root.add(createStacks(isle),waterfall())
+    if (isle.key === 'spires') root.add(createStacks(isle),waterfall(isle))
     if (isle.key === 'caldera') root.add(createBasalt(isle))
     if (isle.key === 'windmill') root.add(createWindmill(isle))
     if (isle.key === 'ruins') root.add(createRuins(isle))
@@ -204,6 +209,8 @@ function* build(isle: Place, root: THREE.Group) {
     yield
   }
   isle.coral = []
+  // These two sculptures include their own coral gardens and clearings.
+  if (isle.key==='temple' || isle.key==='whalefall') return
   const reef = createReef(isle.seed, isle.radius, isle.height, isle.coral, isle.key === 'gardens')
   reef.traverse(part => {
     if (!(part instanceof THREE.Mesh)) return

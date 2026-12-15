@@ -19,14 +19,15 @@ function sinkhole(x:number,z:number) {
 }
 
 function ossuary(x:number,z:number) {
-  const r = Math.hypot(x*.77,(z-.32*x)*1.52)
-  return -(2.52+.18*noise(x*.46,z*.52)+.28*noise(x*.17,z*.21)
-    +11*smooth(8,19,r+1.5*noise(x*.23,z*.15)))
+  // A long trough in the current, with room for the outstretched flippers.
+  const r = Math.hypot(Math.max(0,Math.abs(x)-20),(z-.32*x)*.92)
+  return -(3.45+.14*noise(x*.46,z*.52)
+    +10*smooth(10.5,21,r+1.44*noise(x*.23,z*.15)))
 }
 
 function temple(x:number,z:number) {
-  const r=Math.hypot(x,z+.21*x)
-  return -(3.12+.21*noise(.42*x,.29*z)+10*smooth(9,20,r+noise(.2*x,.19*z)*1.9))
+  const r=Math.hypot(x,z)
+  return -(3.5+.13*noise(.42*x,.29*z)+10*smooth(21.5,33,r+noise(.2*x,.19*z)*1.6))
 }
 function fumaroles(x:number,z:number) {
   const r=Math.hypot(x+z*.53,z*1.12)
@@ -52,14 +53,18 @@ function bank(key:string,label:string,x:number,z:number,radius:number,height:Pla
 }
 export const banks = [
   bank('bluehole','深海蓝洞',hole.x,hole.z,36,sinkhole),
-  bank('whalefall','鲸落遗迹',-78,223,31,ossuary),
-  bank('temple','海底神殿',337,84,25,temple),
+  bank('whalefall','鲸落遗迹',-78,223,48,ossuary),
+  bank('temple','海底神殿',342,99,37,temple),
   bank('kelp','巨藻森林',-322,41,32,forest),
   bank('sandfall','海底沙瀑',211,239,33,sandfall),
   bank('crystals','水晶礁群',crystals.x,crystals.z,22,fumaroles),
 ]
 
+const spans:Record<string,number>={bluehole:54,temple:54,whalefall:61,kelp:43}
 export const wonders = [
-  ...banks.map(({key,label,x,z})=>({key,label,x,z,span:key==='bluehole'?54:key==='kelp'?43:33})),
-  {key:'falls',label:'海上瀑布',x:-306,z:-68,span:37},
+  ...banks.map(({key,label,x,z})=>{
+    const span=spans[key]??33
+    return {key,label,x,z,span,boat:{x,z:z+span*.32}}
+  }),
+  {key:'falls',label:'海上瀑布',x:-312,z:-76,span:30,boat:{x:-306,z:-60}},
 ]

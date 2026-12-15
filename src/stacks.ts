@@ -44,11 +44,8 @@ function footprints(isle:Island, random:()=>number) {
   return sites
 }
 
-export function createStacks(isle:Island):THREE.Group {
-  const group = new THREE.Group()
-  const random = randomFrom(isle.seed^0x1f06c5a3)
-  const sites = footprints(isle,random)
-  if (!sites.length) return group
+// The spring uses the same beds, caprock and shrubs as the offshore stacks.
+export function limestoneBatch(random:()=>number,ground:Island['height']) {
   const jitter = (r:number) => r*(random()*2-1)
   const positions:number[] = [], colors:number[] = []
   const limestone = new THREE.Color(0xe0c6a1), shale = new THREE.Color(0x91867d)
@@ -82,8 +79,8 @@ export function createStacks(isle:Island):THREE.Group {
   }
 
   function spire(x:number,z:number,r:number,height:number,main:boolean) {
-    const base = isle.height(x,z)
-    height = Math.min(height,12.12-base)
+    const base = ground(x,z)
+    height = Math.min(height,13.35-base)
     const n = main ? 10 : 7
     const offset = tau*random(), stretch = .76+.2*random()
     const driftX = jitter(.22), driftZ = jitter(.22)
@@ -139,8 +136,8 @@ export function createStacks(isle:Island):THREE.Group {
   // Broken limestone at the foot of each formation, with pockets of scrub.
   const talus = new THREE.DodecahedronGeometry(1)
   const pos = talus.getAttribute('position')
-  function boulder(x:number,z:number,r:number) {
-    const base = isle.height(x,z)-.16*r
+  function boulder(x:number,z:number,r:number,y=ground(x,z)) {
+    const base = y-.16*r
     const a = random()*tau, h = .42+random()*.83
     const tint = shale.clone().lerp(limestone,.25+random()*.7)
     for (let i=0; i<pos.count; i++) {
@@ -150,7 +147,30 @@ export function createStacks(isle:Island):THREE.Group {
       colors.push(tint.r*shade,tint.g*shade,tint.b*shade)
     }
   }
+  function mesh() {
+    talus.dispose()
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3))
+    geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3))
+    geometry.computeVertexNormals()
+    const m = new THREE.Mesh(geometry,new THREE.MeshLambertMaterial({
+      vertexColors:true,side:THREE.DoubleSide,
+    }))
+    m.castShadow = m.receiveShadow = true
+    return m
+  }
+  return {jitter,face,tuft,spire,boulder,mesh}
+}
+
+export function createStacks(isle:Island):THREE.Group {
+  const group = new THREE.Group()
+  const random = randomFrom(isle.seed^0x1f06c5a3)
+  const sites = footprints(isle,random)
+  if (!sites.length) return group
+  const {jitter,tuft,spire,boulder,mesh} = limestoneBatch(random,isle.height)
   for (const [i,site] of sites.entries()) {
+    // The largest footprint is carved into the two spring basins in falls.ts.
+    if (i===0 && isle.key==='spires') continue
     const {x,z,radius} = site
     const height = i===0 ? 8.6+random()*2.2 : 3.4+random()*4.9
     spire(x,z,radius*.79,height,true)
@@ -169,19 +189,11 @@ export function createStacks(isle:Island):THREE.Group {
       boulder(u,v,r)
       for (let k=0; k<12; k++) {
         const dx=u+jitter(r*1.7), dz=v+jitter(r*1.7)
-        if (isle.coast(dx,dz)<-.6) tuft(new V(dx,isle.height(dx,dz),dz),.25+random()*.58)
+        const inset=-isle.coast(dx,dz)
+        if (inset>.6) tuft(new V(dx,isle.height(dx,dz),dz),Math.min(.25+random()*.58,.7*inset))
       }
     }
   }
-  talus.dispose()
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3))
-  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3))
-  geometry.computeVertexNormals()
-  const mesh = new THREE.Mesh(geometry,new THREE.MeshLambertMaterial({
-    vertexColors:true,side:THREE.DoubleSide,
-  }))
-  mesh.castShadow = mesh.receiveShadow = true
-  group.add(mesh)
+  group.add(mesh())
   return group
 }

@@ -30,60 +30,6 @@ export function crystalReef(place:Place) {
   return mesh
 }
 
-export function temple() {
-  const m=sculpture()
-  const marble=0xf1d9a7,sandstone=0xb49a75,shadow=0x554d4c
-  function block(x:number,y:number,z:number,w:number,h:number,d:number,color=marble,spin=0) {
-    m.add(new THREE.BoxGeometry(w,h,d).rotateY(spin).translate(x,y,z),color)
-  }
-  function drum(x:number,z:number,bottom:number,h:number,r:number,color=marble) {
-    m.rod(new V(x,bottom,z),new V(x,bottom+h,z),r,r*.94,color,12)
-  }
-  // The remains of a sun court, its broken colonnades and two eroded
-  // guardians. The compass rose echoes the dial on the neighbouring island.
-  block(0,-2.98,-.65,12.2,.59,11.3,sandstone)
-  for(let i=-3;i<=3;i++) for(let j=-3;j<3;j++) {
-    if(i===3 && j===2) continue
-    block(i*1.7,-2.61,j*1.7,1.64,.22,1.64,(i+j)%3?0x887c6e:0xa29983)
-  }
-  for(let i=0;i<5;i++) block(0,-2.52-i*.11,4.5+i*.64,6.9+i*.71,.36,.65,i%2?marble:sandstone)
-  drum(0,0,-2.52,.28,3.42,marble)
-  drum(0,0,-2.26,.09,3.08,shadow)
-  drum(0,0,-2.19,.46,.8,0xffb958)
-  for(let j=0;j<8;j++) {
-    const a=j*PI/4
-    m.rod(new V(.52*cos(a),-2.06,.52*sin(a)),new V(2.83*cos(a),-2.06,2.83*sin(a)),.46,.01,marble)
-  }
-  for(const s of [-1,1]) {
-    for(let i=0;i<4;i++) {
-      const x=4.9*s,z=-4.55+i*2.83
-      const h=(s<0?[1.44,1.44,.51,.83]:[.35,1.23,1.23,.37])[i]
-      block(x,-2.45,z,1.53,.4,1.53,marble)
-      drum(x,z,-2.25,.19,.73,sandstone)
-      drum(x,z,-2.12,h,.51)
-      if(h>1) {
-        drum(x,z,h-2.12,.22,.71,sandstone)
-        block(x,h-1.86,z,1.43,.18,1.41)
-      }
-    }
-    block(4.9*s,s<0?-.22:-.41,s<0?-3.13:-.31,1.04,.19,4.23)
-    const u=s*2.19
-    block(u,-1.91,-4.4,1.84,1.36,1.29,sandstone)
-    m.pebble(new V(u,-1.03,-4.43),.83,.84,.73,marble)
-    block(u,-.74,-3.93,1.31,.31,.34,shadow)
-    block(u,-.66,-3.77,.31,.47,.46,marble)
-    block(u,-.43,-4.46,1.63,.23,1.38)
-  }
-  const random=randomFrom(108)
-  for(let i=0;i<34;i++) {
-    const x=(random()>.5?-1:1)*(5.9+random()*3)
-    block(x,-2.77,random()*13-6,.41+random(),.27+random()*.8,.75,random()>.5?sandstone:marble,i)
-  }
-  const court=m.mesh()
-  court.rotation.y=.28
-  return court
-}
-
 export function forest(place:Place) {
   const random=randomFrom(place.seed)
   const g=new THREE.BufferGeometry()

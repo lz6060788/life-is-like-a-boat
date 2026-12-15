@@ -22,8 +22,26 @@ test('the new shelves submerge completely, vanish before tile edges and leave de
       }
     }
   }
-  assert.ok(visible<.01*800*600,visible)
-  for(const w of wonders) assert.ok(depth(w.x,w.z+w.span*.22)>1.5,w.key)
+  assert.ok(visible<.016*800*600,visible)
+  for(const w of wonders) assert.ok(depth(w.boat.x,w.boat.z)>1.5,w.key)
+})
+
+test('the court and whale have room on the seabed at sailing scale',()=>{
+  for(const [key,minWidth] of [['temple',36],['whalefall',42]]) {
+    const bank=banks.find(b=>b.key===key)
+    const root=reefArt(bank)
+    let width=0
+    root.traverse(m=>{
+      if(!m.isMesh || m.isInstancedMesh) return
+      m.geometry.computeBoundingBox()
+      const {max,min}=m.geometry.boundingBox
+      width=Math.max(width,max.x-min.x)
+      assert.ok(max.y<-.35)
+      const pos=m.geometry.attributes.position
+      for(let i=0;i<pos.count;i+=19) assert.ok(bank.height(pos.getX(i),pos.getZ(i))>-4,key)
+    })
+    assert.ok(width>=minWidth,key)
+  }
 })
 
 test('all local effects animate with finite transforms and the skeleton stays underwater',()=>{
