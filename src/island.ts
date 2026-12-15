@@ -15,7 +15,7 @@ import { createWindmill } from './windmill'
 import { createRuins } from './ruins'
 import { createShipwreck } from './shipwreck'
 import { createBasalt } from './basalt'
-import { banks, submergedY } from './wonders/banks'
+import { banks, channel, submergedY } from './wonders/banks'
 import { reefArt } from './wonders/reef-art'
 import { waterfall } from './wonders/falls'
 
@@ -33,6 +33,7 @@ const basalt = new THREE.Color('#635862')
 const cinder = new THREE.Color('#9d826e')
 const shell = new THREE.Color('#ffd1ba')
 const chalk = new THREE.Color('#fff4d7')
+const seaweed = new THREE.Color('#647e51')
 
 const scenery = [...worldPlaces,...banks]
 
@@ -57,6 +58,12 @@ function* terrain(isle: Place) {
     const fleck = rand() - .5
     if (y < 0) {
       color.copy(damp).lerp(sand, smooth(-.05, -.72, y))
+      if (isle.key==='kelp') color.lerp(seaweed,.56+.42*noise(x*.29,z*.31))
+      if (isle.key==='sandfall') {
+        const edge=channel(x,z)
+        const chute=smooth(-6,-1,edge)*smooth(4,1,edge)*smooth(12,7,Math.abs(x))
+        color.lerp(limestone,.62).lerp(chalk,chute).multiplyScalar(.69+.51*chute)
+      }
       color.multiplyScalar(1 + .13 * n + .05 * fleck + noise(x * .2, z * .2) * .09)
     } else {
       const dune = .5 + .5 * noise(.24 * x + .26 * n, .24 * z)

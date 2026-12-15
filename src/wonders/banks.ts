@@ -23,15 +23,37 @@ function ossuary(x:number,z:number) {
     +11*smooth(8,19,r+1.5*noise(x*.23,z*.15)))
 }
 
+function temple(x:number,z:number) {
+  const r=Math.hypot(x,z+.21*x)
+  return -(3.12+.21*noise(.42*x,.29*z)+10*smooth(9,20,r+noise(.2*x,.19*z)*1.9))
+}
+function forest(x:number,z:number) {
+  const r=Math.hypot(.87*x,1.42*(z-.48*x-2*sinBend(x)))
+  return -(3.64+.58*noise(x*.32,z*.32)+10*smooth(8,19,r+noise(.12*x,.16*z)*1.71))
+}
+const sinBend=(x:number)=>Math.sin(x*.41)
+export function channel(x:number,z:number) {
+  return z+.22*x+sinBend(x)*1.36
+}
+function sandfall(x:number,z:number) {
+  const r=Math.hypot(x*.74,z+.31*x)
+  const lip=channel(x,z)
+  const ravine=smooth(-1,5,lip)*smooth(10,4,lip)*smooth(14,5,Math.abs(x))
+  return -(1.85+.21*noise(.68*x,.64*z)+ravine*9.4+11*smooth(9,20,r+1.47*noise(x*.21,z*.15)))
+}
+
 function bank(key:string,label:string,x:number,z:number,radius:number,height:Place['height']):Place {
   return { key,label,x,z,radius,height,seed:Math.abs(x*137+z),coast:()=>99,zone:'coral',sites:[],rocks:[] }
 }
 export const banks = [
   bank('bluehole','深海蓝洞',hole.x,hole.z,36,sinkhole),
   bank('whalefall','鲸落遗迹',-78,223,31,ossuary),
+  bank('temple','海底神殿',337,84,25,temple),
+  bank('kelp','巨藻森林',-322,41,32,forest),
+  bank('sandfall','海底沙瀑',211,239,33,sandfall),
 ]
 
 export const wonders = [
-  ...banks.map(({key,label,x,z})=>({key,label,x,z,span:key==='bluehole'?54:33})),
+  ...banks.map(({key,label,x,z})=>({key,label,x,z,span:key==='bluehole'?54:key==='kelp'?43:33})),
   {key:'falls',label:'海上瀑布',x:-306,z:-68,span:37},
 ]

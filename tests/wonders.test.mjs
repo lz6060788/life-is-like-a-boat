@@ -27,13 +27,14 @@ test('the new shelves submerge completely, vanish before tile edges and leave de
 })
 
 test('all local effects animate with finite transforms and the skeleton stays underwater',()=>{
-  for(const root of [waterfall(),...banks.map(reefArt)]) {
+  const falls=waterfall()
+  for(const root of [falls,...banks.map(reefArt)]) {
     for(const t of [0,.5,11,63]) root.userData.update?.(t,t%2)
     root.traverse(m=>{
       if (!m.isMesh) return
       assert.ok(m.geometry.attributes.position.array.every(Number.isFinite))
       if(m.isInstancedMesh) assert.ok(m.instanceMatrix.array.every(Number.isFinite))
-      else if(!root.rotation.y) {
+      else if(root!==falls) {
         m.geometry.computeBoundingBox()
         assert.ok(m.geometry.boundingBox.max.y<0)
       }

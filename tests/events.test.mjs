@@ -13,10 +13,10 @@ const depth=depthSampler([...worldPlaces,...banks])
 const boat={...launch(),x:-185,z:-82}
 test('animal events require room and their batches are released after the last pass',()=>{
   const cast=createPageant(), light=new Daylight('day')
-  for(const id of ['breach','baitball','flight']) {
+  for(const id of ['breach','baitball','flight','vent']) {
     const p=sampleEvent(id)
     assert.ok(events[id].area(p,depth,0))
-    if(id!=='flight') assert.equal(events[id].area(p,()=>1,0),false)
+    if(id==='breach'||id==='baitball') assert.equal(events[id].area(p,()=>1,0),false)
     let disposed=false
     const scene=cast(p,boat,light)
     scene.traverse(m=>{

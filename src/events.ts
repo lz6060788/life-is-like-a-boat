@@ -42,6 +42,8 @@ export const events = {
     light:'sun',area:(p,d,v)=>p.x>80 && v<4.8 && openWater(p,d,15,15,6)},
   flight: {label:'候鸟过境',x:-197,z:-75,span:59,seconds:32,sample:15,weight:2,delay:120,
     light:'sun',area:p=>p.x< -45},
+  vent: {label:'火山喷泉',x:-231,z:194,span:32,seconds:24,sample:9,weight:9,delay:64,
+    light:'any',area:p=>Math.hypot(p.x+231,p.z-194)<34},
 } satisfies Record<string,SceneSpec>
 
 export type EventId=keyof typeof events
@@ -98,7 +100,7 @@ export function createEvents(depth:WaterDepth,random=Math.random) {
     for(const id of options) {
       choice-=events[id].weight
       if(choice>=0) continue
-      active={id,...p,age:0}
+      active=id==='vent' ? {...sampleEvent(id),age:0} : {id,...p,age:0}
       last=id
       allowed.set(id,clock+events[id].seconds+Math.max(210,events[id].delay)*(1+random()))
       return

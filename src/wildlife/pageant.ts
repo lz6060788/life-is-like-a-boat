@@ -127,9 +127,35 @@ function flight(root:THREE.Group):Pose {
   }
 }
 
+function vent(root:THREE.Group):Pose {
+  const jet=motes(315,0xd9fcff)
+  root.add(jet.mesh)
+  return (t,fade,hull)=>{
+    const clear=smooth(.85,3.5,Math.hypot(hull.x,hull.z))
+    const pulse=.14+.86*smooth(-.62,.86,sin(t*1.52+.09))
+    jet.animate(t,(o,i)=>{
+      const a=i*2.4, u=(t*(.68+.13*sin(i))+i*.618)%1
+      if(i<211) {
+        const r=(.17+.86*u*u)*(.96+.58*cos(a*23))
+        const height=clear*fade*pulse*(.65+.35*sin(i))*5.6
+        o.position.set(cos(a)*r,4*height*u*(1-u)-.11,sin(a)*r)
+        const s=.139*fade*(.75+.25*sin(i*43))*(1-u*u)
+        o.scale.set(s,s*(1+height*.48*(1-u)),s)
+      } else {
+        const r=(t*.53+i*.031)%1
+        o.position.set(cos(a)*3.8*r,.045,sin(a)*3.8*r)
+        const s=.15*fade*(1-r)
+        o.scale.set(s,.31*s,2.8*s)
+        o.rotation.y=-a
+      }
+    })
+  }
+}
+
 function actor(id:Moment['id']) {
   const root=new THREE.Group()
-  const pose=id==='breach'?breach(root):id==='flight'?flight(root):id==='baitball'?baitball(root):null
+  const pose=id==='breach'?breach(root):id==='flight'?flight(root):id==='baitball'?baitball(root)
+    :id==='vent'?vent(root):null
   if(pose) return {id,root,pose}
 }
 
