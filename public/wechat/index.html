@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#fbf8ef">
+  <title>浮舟 · 微信分享图与文案</title>
+  <link rel="icon" href="thumb.jpg">
+  <style>
+    * { box-sizing:border-box }
+    body { margin:0 auto;padding:0 clamp(16px,5vw,66px);max-width:1120px;background:#fbf8ef;color:#103d51;
+      font:16px/1.8 "PingFang SC","Microsoft YaHei",sans-serif;--blue:#12686d;--rule:#17475b35 }
+    h1,h2,strong { margin:0;font:600 clamp(20px,2.5vw,27px)/1.5 "Songti SC",STSong,"Noto Serif SC",SimSun,serif }
+    h1 { display:flex;gap:11px;align-items:center;letter-spacing:.12em }
+    h1 small { font:14px/1.3 sans-serif;letter-spacing:.08em;padding-left:14px;border-left:1px solid var(--rule) }
+    h1 svg { width:37px;color:var(--blue) }
+    header,footer,figcaption,.line { display:flex;align-items:center;justify-content:space-between;gap:10px }
+    header { padding:21px 0 }
+    footer { padding:22px 0 40px;border-top:1px solid var(--rule);color:#506e72;font-size:13px;flex-wrap:wrap }
+    section { margin:36px 0;padding-top:31px;border-top:1px solid var(--rule) }
+    figure,p { margin:0 }
+    a,button { font:inherit;font-size:14px;font-weight:500;line-height:1.6;text-decoration:none;cursor:pointer;
+      color:var(--blue);white-space:nowrap;touch-action:manipulation }
+    a:hover { text-decoration:underline;text-underline-offset:4px }
+    button { border-radius:40px;border:1px solid #1a6f7470;padding:7px 17px;background:transparent;min-height:38px }
+    button:hover,button:focus-visible { background:var(--blue);color:white }
+    :focus-visible { outline:2px solid #b85225;outline-offset:4px }
+    figcaption { margin-top:9px;color:#536769;font-size:13px }
+    a[download]::after { content:" ↓" }
+    img { display:block;width:100%;height:auto;border-radius:5px }
+    p { margin:10px 0 19px;line-height:1.85 }
+    .invite { display:grid;grid-template-columns:96px 1fr auto;gap:24px;align-items:center;margin:30px 0 0 }
+    .invite h2 { font-size:clamp(18px,2.2vw,24px);text-wrap:balance }
+    .invite h2 span { white-space:nowrap }
+    .invite p { margin:4px 0 0;font-size:15px }
+    .invite img { border-radius:12px }
+    .gallery { display:grid;gap:clamp(8px,1.8vw,22px);grid-template-columns:repeat(3,minmax(0,1fr)) }
+    .prints { grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(22px,3vw,42px) }
+    .prints article { display:flex;flex-direction:column }
+    .prints figure { margin-top:auto }
+    .prints img { box-shadow:0 1px 8px #0f39451a }
+    .story strong { display:block;font-size:20px;margin-top:17px }
+    .story { margin-bottom:28px }
+    @media(max-width:720px) {
+      body { font-size:15px }
+      header { padding:14px 0 }
+      h1 { gap:7px }
+      h1 svg { width:29px }
+      h1 small { font-size:13px;padding-left:9px }
+      section { margin:24px 0;padding-top:22px }
+      button { padding:6px 12px;font-size:13px }
+      .invite { grid-template-columns:68px 1fr;gap:14px;margin-top:20px }
+      .invite p { font-size:14px;text-wrap:balance }
+      .invite button { grid-column:2;justify-self:start }
+      .gallery:not(.prints) figcaption { flex-wrap:wrap;gap:6px;font-size:12px;justify-content:center }
+      .gallery:not(.prints) a[download] { font-size:13px }
+      .prints { grid-template-columns:minmax(0,1fr) }
+      .story strong { font-size:18px }
+      figcaption { font-size:12px }
+      p { margin:9px 0 14px }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>
+      <svg viewBox="0 0 52 52" fill="currentColor" aria-hidden="true"><path d="M24 3C23 14 16 24 7 29q9-3 17-1zM27 8q5 13 15 21-6-2-15 1zM5 32q17 5 42-1l-7 7c-8-3-10 4-18 1s-8-1-12-1z"/><path d="M1 42q6 3 11 0t12 0 13 0 12 0" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+      浮舟<small>微信分享</small>
+    </h1>
+    <a id="play" href="../">打开游戏 ↗</a>
+  </header>
+  <main>
+    <figure>
+      <a href="cover.jpg"><img src="cover.jpg" width="1880" height="800" alt="浮舟，白帆驶向有灯塔的月牙环礁"></a>
+      <figcaption>公众号横封 · 1880 × 800<a href="cover.jpg" download>保存横封</a></figcaption>
+    </figure>
+    <div class="invite">
+      <figure>
+        <a href="thumb.jpg"><img src="thumb.jpg" width="400" height="400" alt="海上的小帆船"></a>
+        <figcaption><a href="thumb.jpg" download>缩略图</a></figcaption>
+      </figure>
+      <div id="card">
+        <h2><span>浮舟｜借你一条船，</span><span>去海上吹吹风</span></h2>
+        <p>从月牙环礁出发，停船钓鱼，追着晚霞去看灯塔。天黑以后，回头看看船尾的蓝光。</p>
+      </div>
+      <button data-copy="card">复制好友文案</button>
+    </div>
+    <section>
+      <div class="line"><h2>朋友圈 · 海上的一天</h2><button data-copy="moments">复制文案</button></div>
+      <p id="moments">说好只钓一条鱼就回去。结果等到了灯塔亮，又跟着水母漂了半夜。⛵《浮舟》</p>
+      <div class="gallery">
+        <figure>
+          <a href="01-day.jpg"><img src="01-day.jpg" width="1080" height="1080" alt="正午，白帆迎风，海鸟掠过桅杆"></a>
+          <figcaption>正午<a href="01-day.jpg" download aria-label="保存正午方图">保存</a></figcaption>
+        </figure>
+        <figure>
+          <a href="02-sunset.jpg"><img src="02-sunset.jpg" width="1080" height="1080" alt="日落，渔船经过亮灯的礁岩灯塔"></a>
+          <figcaption>日落<a href="02-sunset.jpg" download aria-label="保存日落方图">保存</a></figcaption>
+        </figure>
+        <figure>
+          <a href="03-night.jpg"><img src="03-night.jpg" width="1080" height="1080" alt="月夜，蓝色航迹在发光的水母间蜿蜒"></a>
+          <figcaption>月夜<a href="03-night.jpg" download aria-label="保存月夜方图">保存</a></figcaption>
+        </figure>
+      </div>
+    </section>
+    <section class="gallery prints">
+      <article>
+        <div class="line"><h2>出海邀请</h2><button data-copy="invite">复制文案</button></div>
+        <p id="invite">给你留了条小船。穿过月牙环礁南边的缺口，往东开一段，留意船头有没有海豚。来《浮舟》试试？</p>
+        <figure>
+          <a href="poster.jpg"><img src="poster.jpg" loading="lazy" width="1024" height="1536" alt="浮舟出海海报，木船驶过鱼群与环礁"></a>
+          <figcaption>竖版海报 · 1024 × 1536<a href="poster.jpg" download>保存海报</a></figcaption>
+        </figure>
+      </article>
+      <article>
+        <div class="line"><h2>钓鱼挑战</h2><button data-copy="fishing">复制文案</button></div>
+        <p id="fishing">《浮舟》里有 60 种渔获。咱俩各抛三竿，看看谁能钓到更重的那一条。钓到章鱼也算！</p>
+        <figure>
+          <a href="catches.jpg"><img src="catches.jpg" loading="lazy" width="1800" height="2672" alt="浮舟渔获图鉴，60 种游戏生物的头像和名字"></a>
+          <figcaption>渔获图鉴 · 1800 × 2672<a href="catches.jpg" download>保存图鉴</a></figcaption>
+        </figure>
+      </article>
+    </section>
+    <section class="story">
+      <div class="line"><h2>公众号 · 开篇</h2><button data-copy="article">复制标题与正文</button></div>
+      <div id="article">
+        <strong>我做了一片海，那里的一天只有 12 分钟</strong>
+        <p>在《浮舟》里，我喜欢趁正午出海，在日落前绕到灯塔那边。等渔村的窗户亮起来，就把船头转向外海。这时回头看，船尾会拖出一条蓝绿色的光带。</p>
+        <p>要是舍不得走，就停船抛一竿。等船旁冒出感叹号，再按一下空格，或点一下收竿。下一竿，没准是只章鱼。</p>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <span>点图查看原图，手机可长按保存。场景配图为插画，图鉴取自游戏。</span>
+    <span><a id="full-text" href="copy.txt">查看全文</a>　<button data-copy="full" hidden>复制全文</button></span>
+    <pre id="full" hidden></pre>
+  </footer>
+  <script>
+    const fullText = document.getElementById('full-text')
+    if (location.protocol === 'file:') {
+      document.getElementById('play').hidden = true
+    } else if (navigator.clipboard) {
+      // Have the full text ready before the click so copying needs just one tap.
+      fetch(fullText.href).then(async response => {
+        if (!response.ok) return
+        document.getElementById('full').textContent = await response.text()
+        document.querySelector('[data-copy="full"]').hidden = false
+      }).catch(() => { /* The text link works independently of this shortcut. */ })
+    }
+    for (const button of document.querySelectorAll('[data-copy]')) {
+      const label = button.textContent
+      const source = document.getElementById(button.dataset.copy)
+      let timer
+      button.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText((source.hidden ? source.textContent : source.innerText).trim())
+          button.textContent = '已复制'
+        } catch {
+          if (source.hidden) return fullText.click()
+          const range = document.createRange()
+          range.selectNodeContents(source)
+          const selection = getSelection()
+          selection.removeAllRanges()
+          selection.addRange(range)
+          button.textContent = '请手动复制'
+        }
+        clearTimeout(timer)
+        timer = setTimeout(() => { button.textContent = label }, 2200)
+      }
+    }
+  </script>
+</body>
+</html>

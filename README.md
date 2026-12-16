@@ -15,6 +15,22 @@ npm run dev
 - `npm run preview` 预览构建后的静态网站。
 - `npm test` 校验浅滩边界、投影范围、海域复现、出海水道、驾驶手感、碰撞、动物行为和偶遇间隔。
 
+## 微信分享
+
+在网页版的「航行指南」里打开「微信分享」，或直接访问站点下的 `wechat/index.html`。点图查看原图，手机可以长按保存。[整套文案](public/wechat/copy.txt) 含好友邀请、朋友圈三图配文、钓鱼挑战和公众号稿件。图文中没有预填网址，转发时可另附实际试玩链接。
+
+| 用途 | 文件 | 像素 |
+| --- | --- | --- |
+| 好友卡片缩略图 | [白帆](public/wechat/thumb.jpg) | 400 × 400 |
+| 朋友圈三张方图 | [正午](public/wechat/01-day.jpg) · [日落](public/wechat/02-sunset.jpg) · [月夜](public/wechat/03-night.jpg) | 各 1080 × 1080 |
+| 出海海报 | [月牙环礁](public/wechat/poster.jpg) | 1024 × 1536 |
+| 钓鱼挑战 | [渔获图鉴](public/wechat/catches.jpg) | 1800 × 2672 |
+| 公众号横封 | [浮舟](public/wechat/cover.jpg) | 1880 × 800 |
+
+网页版首页包含标题、摘要和 Open Graph 元数据。部署时可在 `.env.local` 中将 `VITE_PUBLIC_URL` 设为实际的游戏根目录完整网址，含协议与部署子目录。运行 `npm run build` 后，`og:url` 和缩略图使用该地址。留空时缩略图沿用相对路径。分享页按需打开，离线单文件不依赖这套配图。项目未接入微信 JS-SDK，微信内转发的原生卡片显示以客户端为准。
+
+场景插画使用内置 ImageGen 制作。图鉴由现有游戏头像生成。需要更新时，准备好 Noto Serif SC 字体和可供 Node 解析的 `sharp`，运行 `node --experimental-strip-types scripts/wechat-catches.mjs`。常规构建直接使用已有 JPEG，无需安装额外依赖。
+
 ## 驾驶
 
 | 操作 | 键鼠或触屏 |
