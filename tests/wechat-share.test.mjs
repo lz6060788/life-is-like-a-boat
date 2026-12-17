@@ -102,7 +102,7 @@ test('WeChat signs the real entry before registering a clean timeline and chat s
   assert.equal(timeline.title,'浮舟｜借你一条船，去海上吹吹风')
   assert.equal(page.document.title,timeline.title)
   assert.equal(timeline.link,root)
-  assert.equal(timeline.imgUrl,root+'wechat/thumb.jpg')
+  assert.equal(timeline.imgUrl,root+'wechat/share-320.jpg')
   assert.ok(!('desc' in timeline))
   assert.equal(chat.link,root)
   assert.equal(chat.title,timeline.title)

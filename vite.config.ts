@@ -10,12 +10,13 @@ export default defineConfig(({ mode }) => ({
       const { VITE_PUBLIC_URL: address, VITE_WECHAT_SIGN_URL: signUrl } = loadEnv(mode, '.', ['VITE_PUBLIC_URL','VITE_WECHAT_SIGN_URL'])
       if (!address) return html
       const {site:url, endpoint} = shareUrls(address, signUrl)
-      const thumb = new URL('wechat/thumb.jpg', url)
+      const thumbnail = './wechat/share-320.jpg'
       return {
-        html: html.replace('content="./wechat/thumb.jpg"', () => 'content="' + thumb.href + '"'),
+        html: html.replaceAll(thumbnail, () => new URL(thumbnail, url).href),
         tags: [
           { tag: 'meta', attrs: { property: 'og:url', content: url.href } },
           { tag: 'meta', attrs: { name: 'wechat-sign-url', content: endpoint.href } },
+          { tag: 'link', attrs: { rel: 'canonical', href: url.href } },
         ],
       }
     },

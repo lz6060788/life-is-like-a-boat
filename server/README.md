@@ -41,7 +41,7 @@ curl -i 'https://blog.theirises.cn/api/wechat/sign' \
 - 发送给朋友的卡片还应包含「从月牙环礁出发，停船钓鱼，追着晚霞去看灯塔。天黑以后，回头看看船尾的蓝光。」
 - 若微信校验失败，检查安全域名、服务器时间和签名原文。网页传入当前完整 URL，保留参数顺序和编码，去掉 `#` 及其后面的部分。不要让代理重新拼接 URL。若配置了内容安全策略，需要允许脚本源 `https://res.wx.qq.com`，并在 `connect-src` 中允许 `https://blog.theirises.cn`。
 
-调整文案时修改 `index.html` 的 `og:title`、`og:description`，并同步备用宣传材料。替换缩略图时更新 `public/wechat/thumb.jpg`。
+调整文案时同步修改 `index.html` 的标题、`og:title`、`og:description` 及备用宣传材料。替换 `public/wechat/thumb.jpg` 后运行 `node scripts/share-assets.mjs` 导出预览图和 PNG 图标。部署时一并上传 `dist/wechat/`，检查新图片返回 200 和正确的图片类型，并刷新静态缓存。
 
 ## 微信内排查
 

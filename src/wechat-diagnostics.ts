@@ -24,7 +24,7 @@ export function wechatReport(page:Window) {
   const panel = doc.createElement('main')
   panel.className = 'wx-report'
   panel.innerHTML = `
-    <header><img src="./wechat/thumb.jpg" width="66" height="66" alt="">
+    <header><img src="./wechat/share-320.jpg" width="66" height="66" alt="">
       <div><small>浮舟 · Life is Like a Boat</small><h1>微信分享诊断</h1></div>
     </header>
     <dl aria-live="polite"></dl>

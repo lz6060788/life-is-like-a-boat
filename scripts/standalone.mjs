@@ -17,12 +17,15 @@ if (!js || js.imports.length || js.dynamicImports.length || !css) {
   throw new Error('Expected a self-contained script and stylesheet')
 }
 const icon = (await readFile('public/sail.svg')).toString('base64')
+const poster = (await readFile('public/wechat/share-320.jpg')).toString('base64')
 const license = await readFile(new URL('../LICENSE', import.meta.resolve('three')), 'utf8')
 const projectLicense = await readFile('LICENSE', 'utf8')
 const page = (await readFile('index.html', 'utf8'))
   // Keep the offline edition independent of the SDK and signature service.
   .replace(/^[ \t]*<meta property="og:image.*\n/gm, '')
-  .replace('./sail.svg', 'data:image/svg+xml;base64,' + icon)
+  .replace(/^[ \t]*<link rel="(?:image_src|icon|apple-touch-icon)".*\n/gm, '')
+  .replaceAll('./wechat/share-320.jpg', 'data:image/jpeg;base64,' + poster)
+  .replace('</head>', '<link rel="icon" href="data:image/svg+xml;base64,' + icon + '"></head>')
   .replace('</head>', () => '<style>' + css.source + '</style></head>')
   .replace('<script type="module" src="/src/entry.ts"></script>', () =>
     '<script>/*!\n' + projectLicense + '\n' + license + '\n*/\n' +

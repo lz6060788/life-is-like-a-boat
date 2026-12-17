@@ -17,9 +17,11 @@ npm run dev
 
 ## 微信分享
 
-在微信内打开[《浮舟》](https://static.theirises.cn/life-is-like-a-boat/)，网页在后台向签名服务请求微信 JS-SDK 配置。配置完成后，使用微信右上角的「分享到朋友圈」或「发送给朋友」即可带上游戏卡片。朋友圈使用标题、游戏链接和白帆缩略图，发给朋友还会带一段摘要。玩家仍在微信里选择去向并确认发送。
+在微信内打开[《浮舟》](https://static.theirises.cn/life-is-like-a-boat/)，网页在后台向签名服务请求微信 JS-SDK 配置。公众号具备分享接口权限且微信接受配置后，右上角的「分享到朋友圈」使用标题、游戏链接和白帆缩略图，「发送给朋友」还会带一段摘要。玩家仍在微信里选择去向并确认发送。
 
 正式构建默认由微信浏览器直接请求[博客签名接口](https://blog.theirises.cn/api/wechat/sign)，可通过 `VITE_WECHAT_SIGN_URL` 更换接口。游戏站点只需部署静态文件，服务端配置和跨域验证见[部署与真机验证](server/README.md)。游戏逻辑不等待微信，普通浏览器和单文件版不请求签名。
+
+外部浏览器可从网页标题、Open Graph、加载画面的首张图片或 PNG 图标读取预览信息。预览采用 [320 像素白帆图](public/wechat/share-320.jpg)，实际显示方式由浏览器和接收应用决定。更新原图后，可在能解析 `sharp` 的环境下运行 `node scripts/share-assets.mjs` 重新导出 JPEG 和图标。
 
 ### 备用宣传素材
 
@@ -27,7 +29,7 @@ npm run dev
 
 | 用途 | 文件 | 像素 |
 | --- | --- | --- |
-| 好友卡片缩略图 | [白帆](public/wechat/thumb.jpg) | 400 × 400 |
+| 白帆缩略图原稿 | [白帆](public/wechat/thumb.jpg) | 400 × 400 |
 | 朋友圈三张方图 | [正午](public/wechat/01-day.jpg) · [日落](public/wechat/02-sunset.jpg) · [月夜](public/wechat/03-night.jpg) | 各 1080 × 1080 |
 | 出海海报 | [月牙环礁](public/wechat/poster.jpg) | 1024 × 1536 |
 | 钓鱼挑战 | [渔获图鉴](public/wechat/catches.jpg) | 1800 × 2672 |

@@ -5,21 +5,30 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#15597d">
   <style>
-    #loading{position:fixed;inset:0;display:grid;place-items:center;font:18px SimSun,serif;letter-spacing:.16em;color:#fffef4;background:#15597d;pointer-events:none;transition:opacity .4s}
+    #loading{position:fixed;inset:0;z-index:20;display:grid;place-content:center;justify-items:center;gap:24px;font:18px SimSun,serif;letter-spacing:.16em;color:#fffef4;background:radial-gradient(ellipse at 50% 40%,#217f93,#0d486b);pointer-events:none;transition:opacity .4s}
+    #loading img{width:min(240px,60vw,48vh);height:auto;border-radius:18%;box-shadow:0 16px 50px #082e5266}
   </style>
-  <title>浮舟 · Life is Like a Boat</title>
+  <title>浮舟｜借你一条船，去海上吹吹风</title>
   <meta name="description" content="从月牙环礁出发，停船钓鱼，追着晚霞去看灯塔。天黑以后，回头看看船尾的蓝光。">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="浮舟">
   <meta property="og:title" content="浮舟｜借你一条船，去海上吹吹风">
   <meta property="og:description" content="从月牙环礁出发，停船钓鱼，追着晚霞去看灯塔。天黑以后，回头看看船尾的蓝光。">
-  <meta property="og:image" content="./wechat/thumb.jpg">
-  <meta property="og:image:width" content="400">
-  <meta property="og:image:height" content="400">
+  <meta property="og:image" content="./wechat/share-320.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="320">
+  <meta property="og:image:height" content="320">
   <meta property="og:image:alt" content="一艘挂着红旗的小木船扬起白帆，驶过碧蓝的海面">
-  <link rel="icon" type="image/svg+xml" href="./sail.svg">
+  <link rel="image_src" href="./wechat/share-320.jpg">
+  <link rel="icon" type="image/png" sizes="48x48" href="./wechat/sail-48.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./wechat/sail-192.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="./wechat/sail-192.png">
 </head>
 <body>
+  <div id="loading" role="status">
+    <img src="./wechat/share-320.jpg" width="320" height="320" alt="浮舟，扬起白帆的小船">
+    正在升帆…
+  </div>
   <canvas id="sea" aria-label="使用 W S 进退、A D 转向或拖动驾驶，空格抛竿，船旁出现感叹号后按空格收竿"></canvas>
   <header class="location">
     <svg class="mark" viewBox="0 0 52 52" fill="currentColor" aria-hidden="true">
@@ -309,7 +318,6 @@
       </section>
     </form>
   </dialog>
-  <div id="loading" role="status">正在升帆…</div>
   <script type="module" src="/src/entry.ts"></script>
 </body>
 </html>
