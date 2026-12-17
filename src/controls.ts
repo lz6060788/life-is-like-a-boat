@@ -3,6 +3,7 @@ import type { Helm, Vessel } from './sailing'
 import type { SeaAudio } from './audio'
 import type { Fishing } from './fishing'
 import { createChart } from './chart'
+import { createShare } from './share'
 import { times, type Daylight, type TimeOfDay } from './daylight'
 
 const byId = (id: string) => document.getElementById(id)!
@@ -29,6 +30,7 @@ export function controls(canvas: HTMLCanvasElement, audio: SeaAudio, initialZoom
     zoom = reset(route)
   }
   const chart = createChart(clear)
+  const share = createShare(window,clear)
   const clock = document.querySelector<HTMLDialogElement>('#clock')!
   const hour = document.querySelector<HTMLInputElement>('#hour')!
   const automatic = document.querySelector<HTMLInputElement>('#cycle')!
@@ -77,7 +79,7 @@ export function controls(canvas: HTMLCanvasElement, audio: SeaAudio, initialZoom
   window.addEventListener('blur', clear)
   document.addEventListener('visibilitychange', clear)
   window.addEventListener('keydown', e => {
-    if (e.metaKey || e.ctrlKey || e.altKey || help.open || !byId('atlas').hidden) return
+    if (e.metaKey || e.ctrlKey || e.altKey || help.open || share.active || !byId('atlas').hidden) return
     if (e.code==='KeyB' && !e.repeat && !clock.open && !chart.active) return toggleCollection()
     if (fishing.book.active) return
     if (e.code==='KeyT' && !e.repeat && !chart.active) openClock()
@@ -223,5 +225,5 @@ export function controls(canvas: HTMLCanvasElement, audio: SeaAudio, initialZoom
     audio.update(0)
   }
   return { read, show, explore, get target() { return chart.target }, get zoom() { return zoom },
-    get paused() { return help.open || chart.active || clock.open || fishing.book.active || document.hidden } }
+    get paused() { return help.open || share.active || chart.active || clock.open || fishing.book.active || document.hidden } }
 }

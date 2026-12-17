@@ -18,6 +18,9 @@ if (!js || js.imports.length || js.dynamicImports.length || !css) {
 }
 const icon = (await readFile('public/sail.svg')).toString('base64')
 const poster = (await readFile('public/wechat/share-320.jpg')).toString('base64')
+// Share the same public URL as the web build without loading any remote files.
+const online = await readFile('dist/index.html','utf8')
+const publicLink = online.match(/<meta property="og:url" content="[^"]+">/)?.[0] ?? ''
 const license = await readFile(new URL('../LICENSE', import.meta.resolve('three')), 'utf8')
 const projectLicense = await readFile('LICENSE', 'utf8')
 const page = (await readFile('index.html', 'utf8'))
@@ -25,7 +28,7 @@ const page = (await readFile('index.html', 'utf8'))
   .replace(/^[ \t]*<meta property="og:image.*\n/gm, '')
   .replace(/^[ \t]*<link rel="(?:image_src|icon|apple-touch-icon)".*\n/gm, '')
   .replaceAll('./wechat/share-320.jpg', 'data:image/jpeg;base64,' + poster)
-  .replace('</head>', '<link rel="icon" href="data:image/svg+xml;base64,' + icon + '"></head>')
+  .replace('</head>', () => publicLink + '<link rel="icon" href="data:image/svg+xml;base64,' + icon + '"></head>')
   .replace('</head>', () => '<style>' + css.source + '</style></head>')
   .replace('<script type="module" src="/src/entry.ts"></script>', () =>
     '<script>/*!\n' + projectLicense + '\n' + license + '\n*/\n' +

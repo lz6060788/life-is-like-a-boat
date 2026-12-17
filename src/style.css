@@ -13,6 +13,8 @@ h1,h2{font-family:"Songti SC",STSong,SimSun,serif;letter-spacing:.16em;font-size
 #coords{font:11px/1.2 Georgia,serif;font-variant-numeric:tabular-nums;letter-spacing:.115em;opacity:.96;margin-top:7px;text-shadow:0 0 2px #062131}
 nav{gap:11px;pointer-events:auto}
 nav button{background-color:#0c476955}
+nav button[hidden]{display:none}
+#share,#share-copy{-webkit-tap-highlight-color:transparent}
 nav:has(#time.moon) button{background-color:#09223c91}
 nav:has(#time.moon) button:is(:hover,:focus-visible){background-color:#225274bd}
 button{display:grid;place-items:center;cursor:pointer;color:inherit;font:inherit;background:#15577638;border:1px solid #edfcff66;border-radius:100%;width:39px;height:39px;padding:0;transition:background .25s;backdrop-filter:blur(8px)}
@@ -84,6 +86,12 @@ dl div{display:flex;justify-content:space-between;padding:10px 0;border-top:1px 
 dd{margin:0;color:#c0eae8}
 .home{width:100%;border-radius:12px;padding:12px;height:auto;background:#e6f4ee;color:#114757;letter-spacing:.06em}
 .home:hover,.home:focus-visible{background:white}
+.share-preview{display:flex;align-items:center;gap:15px;margin:25px 0 20px}
+.share-preview img{border-radius:13px;box-shadow:0 3px 12px #06222e40}
+.share-preview strong{font:600 clamp(15px,4.6vw,17px)/1.6 "Songti SC",STSong,SimSun,serif;max-width:9.5em}
+#share-url{display:block;width:100%;margin:0 0 12px;padding:10px 12px;color:#d2ebf1;background:#02293f7a;border:1px solid #98cdd755;border-radius:10px;user-select:text;font:16px/1.4 system-ui,sans-serif;resize:none;overflow-wrap:anywhere}
+#share-panel p{margin:12px 0 0;color:#ffdf9d;opacity:1;text-align:center;font-size:13px}
+#share-panel p:empty{display:none}
 .guide-link{display:flex;gap:8px;width:100%;height:auto;padding:10px 2px;margin:8px 0 14px;border-radius:7px;border:none;color:#ffdf9d;background:transparent}
 .guide-link span{flex:1;text-align:left}
 #guide-back{margin:16px 0 -6px}
@@ -108,7 +116,19 @@ dialog:has(#routes:not([hidden])){width:min(495px,94vw);max-height:94dvh}
 @media(max-height:520px){:root{--pad:14px}aside svg{width:58px}aside{bottom:6px}#touch-tip{bottom:22px}}
 @media(max-height:520px){#minimap{width:clamp(84px,24vh,113px)}}
 @media(max-width:425px){.chart-head h2{font-size:17px}.chart-view button{padding:0 10px}#chart .dismiss{top:13px;right:8px}#port,#unmark{padding:5px 2px;font-size:12px}#scale{left:8px;bottom:9px;font-size:10px}}
-@media(max-width:382px){.mark{display:none}#touch-tip{font-size:11px}.legend{font-size:11px}}
-@media(max-width:332px){nav{gap:3px}nav button{width:31px;height:31px}h1{letter-spacing:.06em}}
+@media(max-width:460px){
+  .mark{width:29px;flex:none}
+  .location{max-width:calc(100vw - 2 * var(--pad) - 242px)}
+  .location>div{min-width:0}
+  h1{letter-spacing:.06em}
+  #coords{white-space:nowrap}
+}
+@media(max-width:387px){.mark{display:none}#touch-tip{font-size:11px}.legend{font-size:11px}}
+@media(max-width:365px){
+  :root{--pad:12px}
+  nav{gap:3px}nav button{width:31px;height:31px}
+  .location{max-width:calc(100vw - 2 * var(--pad) - 212px)}
+  h1{font-size:16px}
+}
 @media(max-width:360px){.instruments:has(#distance:not([hidden]))~#touch-tip{display:none}.chart-head{gap:6px}.chart-view button{padding:0 7px}}
 @media(max-height:640px) and (orientation:landscape){#chart{width:min(95vw, max(312px,90vh));padding:16px}#plot{margin:14px 0 4px}}
