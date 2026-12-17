@@ -10,11 +10,9 @@ import config from '../vite.config.ts'
 
 const source = readFileSync('index.html','utf8')
 const root = 'https://static.theirises.cn/life-is-like-a-boat/'
-// npm test runs each suite in an isolated process. Don't use a developer's
-// alternative API domain or production root for the loopback fixture.
+// Keep the loopback fixture independent of the developer's production root.
 process.env.VITE_PUBLIC_URL = root
-process.env.VITE_WECHAT_SIGN_URL = ''
-const endpoint = root+'api/wechat/sign'
+const endpoint = '/life-is-like-a-boat/api/wechat/sign'
 const entry = root+'index.html?from=timeline&name=%E8%88%9F&x=1+2&x=%2b'
 const launch = entry+'#harbour'
 
@@ -71,10 +69,15 @@ test('WeChat signs the real entry before registering a clean timeline and chat s
   let request
   page.fetch = (url, options) => {
     request={url,options}
-    return fetch('http://127.0.0.1:'+server.address().port+new URL(url).pathname,options)
+    return fetch('http://127.0.0.1:'+server.address().port+new URL(url,root).pathname,options)
   }
   await prepareWechat(page)
   assert.equal(request.url,endpoint)
+  assert.equal(request.options.method,'POST')
+  assert.equal(request.options.mode,'same-origin')
+  assert.equal(request.options.credentials,'omit')
+  assert.equal(request.options.redirect,'error')
+  assert.deepEqual(request.options.headers,{'Content-Type':'application/json'})
   assert.deepEqual(JSON.parse(request.options.body),{url:entry})
   assert.equal(upstream.length,2)
   assert.deepEqual(calls[0],['script','https://res.wx.qq.com/open/js/jweixin-1.6.0.js'])
@@ -98,6 +101,15 @@ test('WeChat signs the real entry before registering a clean timeline and chat s
   assert.equal(chat.imgUrl,timeline.imgUrl)
   assert.match(chat.desc,/月牙环礁/)
   assert.doesNotMatch(JSON.stringify(calls), /test-ticket|test-secret|test-token|from=timeline/)
+})
+
+test('external endpoints in stale page metadata never receive a launch URL', async ()=>{
+  for (const url of ['https://api.example.org/sign','//api.example.org/sign','http://blog:3000/api/wechat/sign']) {
+    const {page,calls} = game()
+    page.document.querySelector('meta[name="wechat-sign-url"]').content=url
+    await prepareWechat(page)
+    assert.deepEqual(calls,[])
+  }
 })
 
 test('other browsers and unofficial copies never send page URLs or load the SDK', async ()=>{

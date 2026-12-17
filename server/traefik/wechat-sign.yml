@@ -1,0 +1,34 @@
+# Traefik file provider only. Mount outside the static website.
+{{- $token := env "WECHAT_SIGN_INTERNAL_TOKEN" | trim }}
+{{- if ge (len $token) 32 }}
+http:
+  routers:
+    fuzhou-wechat:
+      entryPoints: [websecure]
+      rule: "Host(`static.theirises.cn`) && Path(`/life-is-like-a-boat/api/wechat/sign`) && Method(`POST`)"
+      priority: 1000
+      tls: {}
+      middlewares: [fuzhou-sign-path, fuzhou-sign-headers]
+      service: fuzhou-blog
+
+  middlewares:
+    fuzhou-sign-path:
+      replacePath:
+        path: /api/wechat/sign
+    fuzhou-sign-headers:
+      headers:
+        customRequestHeaders:
+          Cookie: ""
+          Authorization: ""
+          X-Wechat-Sign-Token: {{ $token | quote }}
+        customResponseHeaders:
+          X-Wechat-Sign-Token: ""
+          Cache-Control: "no-store"
+
+  services:
+    fuzhou-blog:
+      loadBalancer:
+        passHostHeader: false
+        servers:
+          - url: "http://blog:3000"
+{{- end }}

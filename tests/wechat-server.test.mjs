@@ -7,10 +7,10 @@ const publicUrl = 'https://static.theirises.cn/life-is-like-a-boat/'
 const origin = new URL(publicUrl).origin
 const response = { appId:'wx-test', nonceStr:'abc', timestamp:1700000000, signature:'a'.repeat(40) }
 
-async function fixture(t, signUrl) {
+async function fixture(t) {
   const pages = []
   const server = wechatServer({
-    publicUrl, signUrl, sign:async url => { pages.push(url); return response },
+    publicUrl, sign:async url => { pages.push(url); return response },
   })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
@@ -46,15 +46,16 @@ test('only signs exact game pages and preserves the full original WeChat query',
   assert.deepEqual(pages,valid)
 })
 
-test('a separate signing host permits preflight only for the game site', async t=>{
-  const {pages, post, base} = await fixture(t,'https://api.example.org/wx/sign')
-  const endpoint = base+'/wx/sign'
+test('the standalone server accepts only the original same-origin POST route without CORS', async t=>{
+  const {pages, post, base} = await fixture(t)
+  const endpoint = base+'/life-is-like-a-boat/api/wechat/sign'
   const options = await fetch(endpoint,{method:'OPTIONS',headers:{origin}})
-  assert.equal(options.status,204)
-  assert.equal(options.headers.get('access-control-allow-origin'),origin)
-  const result = await post(publicUrl,{path:'/wx/sign'})
+  assert.equal(options.status,405)
+  assert.equal(options.headers.get('access-control-allow-origin'),null)
+  assert.equal((await post(publicUrl,{path:'/api/wechat/sign'})).status,404)
+  const result = await post(publicUrl)
   assert.deepEqual(await result.json(),response)
-  assert.equal(result.headers.get('access-control-allow-origin'),origin)
+  assert.equal(result.headers.get('access-control-allow-origin'),null)
   assert.equal((await fetch(endpoint,{method:'OPTIONS',headers:{origin:'https://example.org'}})).status,403)
   assert.equal((await fetch(endpoint)).status,405)
   assert.deepEqual(pages,[publicUrl])

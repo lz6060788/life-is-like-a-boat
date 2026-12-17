@@ -6,8 +6,8 @@ import { shareUrls } from './share-urls.mjs'
 const maxBytes = 8192
 
 // This service receives game URLs, never the player's catches or other game state.
-export function wechatServer({ publicUrl, signUrl, sign }) {
-  const {site, endpoint} = shareUrls(publicUrl, signUrl)
+export function wechatServer({ publicUrl, sign }) {
+  const {site, signPath} = shareUrls(publicUrl)
   const pages = [site.href, new URL('index.html', site).href]
   let retryAt = 0
   function allowed(url) {
@@ -24,15 +24,9 @@ export function wechatServer({ publicUrl, signUrl, sign }) {
       res.writeHead(status)
       res.end(JSON.stringify(payload))
     }
-    if (req.url !== endpoint.pathname) return reply(404, {error:'not_found'})
+    if (req.url !== signPath) return reply(404, {error:'not_found'})
     if (req.headers.origin && req.headers.origin !== site.origin) {
       return reply(403, {error:'origin_rejected'})
-    }
-    if (endpoint.origin !== site.origin) {
-      res.setHeader('Access-Control-Allow-Origin', site.origin)
-      res.setHeader('Access-Control-Allow-Methods', 'POST')
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
-      if (req.method === 'OPTIONS') return reply(204)
     }
     if (req.method !== 'POST') return reply(405, {error:'post_required'})
     if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') {
@@ -70,12 +64,12 @@ export function wechatServer({ publicUrl, signUrl, sign }) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { VITE_PUBLIC_URL:publicUrl, VITE_WECHAT_SIGN_URL:signUrl,
+  const { VITE_PUBLIC_URL:publicUrl,
     WECHAT_APP_ID:appId, WECHAT_APP_SECRET:appSecret, WECHAT_PORT:port = '8787' } = process.env
   if (!publicUrl || !appId || !appSecret) {
     throw new Error('Set VITE_PUBLIC_URL, WECHAT_APP_ID and WECHAT_APP_SECRET on the server')
   }
-  const server = wechatServer({ publicUrl, signUrl, sign:createWechatSigner({appId, appSecret}) })
+  const server = wechatServer({ publicUrl, sign:createWechatSigner({appId, appSecret}) })
   server.listen(Number(port), '127.0.0.1', () => {
     console.log('WeChat signature service listening on 127.0.0.1:' + server.address().port)
   })

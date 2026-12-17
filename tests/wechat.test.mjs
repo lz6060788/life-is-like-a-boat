@@ -28,18 +28,19 @@ test('previews stay relative and configured share URLs keep the deployment subdi
   const signer = process.env.VITE_WECHAT_SIGN_URL
   try {
     const plugin = config({mode:'test'}).plugins.find(p=>p.name==='share-url')
-    process.env.VITE_WECHAT_SIGN_URL = ''
+    // An obsolete build setting must never send the page URL to a third party.
+    process.env.VITE_WECHAT_SIGN_URL = 'https://api.example.org/sign'
     process.env.VITE_PUBLIC_URL = ''
     assert.equal(plugin.transformIndexHtml(source),source)
     process.env.VITE_PUBLIC_URL = 'https://example.org/games/boat'
     const { html, tags } = plugin.transformIndexHtml(source)
     assert.ok(html.includes('content="https://example.org/games/boat/wechat/thumb.jpg"'))
     assert.deepEqual(tags[0].attrs,{property:'og:url',content:'https://example.org/games/boat/'})
-    assert.equal(tags[1].attrs.content,'https://example.org/games/boat/api/wechat/sign')
-    process.env.VITE_WECHAT_SIGN_URL = 'https://api.example.org/sign'
-    assert.equal(plugin.transformIndexHtml(source).tags[1].attrs.content,'https://api.example.org/sign')
-    process.env.VITE_WECHAT_SIGN_URL += '?secret=invalid'
-    assert.throws(()=>plugin.transformIndexHtml(source),/VITE_WECHAT_SIGN_URL/)
+    assert.deepEqual(tags[1].attrs,{name:'wechat-sign-url',content:'/games/boat/api/wechat/sign'})
+    process.env.VITE_PUBLIC_URL = 'https://example.org/'
+    assert.equal(plugin.transformIndexHtml(source).tags[1].attrs.content,'/api/wechat/sign')
+    process.env.VITE_PUBLIC_URL = 'https://example.org//other.example.org/'
+    assert.throws(()=>plugin.transformIndexHtml(source),/VITE_PUBLIC_URL/)
     process.env.VITE_PUBLIC_URL = 'https://example.org/?token=private'
     assert.throws(()=>plugin.transformIndexHtml(source),/VITE_PUBLIC_URL/)
   } finally {
