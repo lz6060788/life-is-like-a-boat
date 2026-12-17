@@ -17,7 +17,13 @@ npm run dev
 
 ## 微信分享
 
-在网页版的「航行指南」里打开「微信分享」，或直接访问站点下的 `wechat/index.html`。点图查看原图，手机可以长按保存。[整套文案](public/wechat/copy.txt) 含好友邀请、朋友圈三图配文、钓鱼挑战和公众号稿件。图文中没有预填网址，转发时可另附实际试玩链接。
+在微信内打开[《浮舟》](https://static.theirises.cn/life-is-like-a-boat/)，网页在后台向签名服务请求微信 JS-SDK 配置。配置完成后，使用微信右上角的「分享到朋友圈」或「发送给朋友」即可带上游戏卡片。朋友圈使用标题、游戏链接和白帆缩略图，发给朋友还会带一段摘要。玩家仍在微信里选择去向并确认发送。
+
+**部署时需要同时配置签名服务和服务号。** 参见[部署与真机验证](server/README.md)。单独上传静态文件只能提供网页标题和 Open Graph 信息。游戏逻辑不等待微信，普通浏览器和单文件版不请求签名。
+
+### 备用宣传素材
+
+原有[素材页](public/wechat/index.html)与[整套文案](public/wechat/copy.txt)单独保留，供制作公众号文章和配图时使用。
 
 | 用途 | 文件 | 像素 |
 | --- | --- | --- |
@@ -26,8 +32,6 @@ npm run dev
 | 出海海报 | [月牙环礁](public/wechat/poster.jpg) | 1024 × 1536 |
 | 钓鱼挑战 | [渔获图鉴](public/wechat/catches.jpg) | 1800 × 2672 |
 | 公众号横封 | [浮舟](public/wechat/cover.jpg) | 1880 × 800 |
-
-网页版首页包含标题、摘要和 Open Graph 元数据。部署时可在 `.env.local` 中将 `VITE_PUBLIC_URL` 设为实际的游戏根目录完整网址，含协议与部署子目录。运行 `npm run build` 后，`og:url` 和缩略图使用该地址。留空时缩略图沿用相对路径。分享页按需打开，离线单文件不依赖这套配图。项目未接入微信 JS-SDK，微信内转发的原生卡片显示以客户端为准。
 
 场景插画使用内置 ImageGen 制作。图鉴由现有游戏头像生成。需要更新时，准备好 Noto Serif SC 字体和可供 Node 解析的 `sharp`，运行 `node --experimental-strip-types scripts/wechat-catches.mjs`。常规构建直接使用已有 JPEG，无需安装额外依赖。
 

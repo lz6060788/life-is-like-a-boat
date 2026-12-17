@@ -86,10 +86,6 @@ dd{margin:0;color:#c0eae8}
 .home:hover,.home:focus-visible{background:white}
 .guide-link{display:flex;gap:8px;width:100%;height:auto;padding:10px 2px;margin:8px 0 14px;border-radius:7px;border:none;color:#ffdf9d;background:transparent}
 .guide-link span{flex:1;text-align:left}
-#wechat-link{position:absolute;right:60px;top:22px;display:flex;align-items:center;gap:5px;padding:10px 7px;color:#ffdf9d;text-decoration:none;border-radius:7px}
-#wechat-link svg{width:16px;stroke:currentColor;stroke-width:1.75;stroke-linejoin:round;fill:none}
-#wechat-link:is(:hover,:focus-visible){background:#cbe5ef42}
-@media(max-width:450px),(max-height:600px){#wechat-link{top:14px}}
 #guide-back{margin:16px 0 -6px}
 .route-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .route-list button{width:100%;height:auto;gap:6px;background:#b8eeff0b;border-color:#c5faff3b;border-radius:12px;padding:10px 0;letter-spacing:.05em}

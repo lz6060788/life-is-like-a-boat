@@ -1,4 +1,5 @@
 import { defineConfig, loadEnv } from 'vite'
+import { shareUrls } from './server/share-urls.mjs'
 
 export default defineConfig(({ mode }) => ({
   base: './',
@@ -6,17 +7,16 @@ export default defineConfig(({ mode }) => ({
     name: 'share-url',
     apply: 'build',
     transformIndexHtml(html) {
-      const { VITE_PUBLIC_URL: address } = loadEnv(mode, '.', 'VITE_PUBLIC_URL')
+      const { VITE_PUBLIC_URL: address, VITE_WECHAT_SIGN_URL: signUrl } = loadEnv(mode, '.', ['VITE_PUBLIC_URL','VITE_WECHAT_SIGN_URL'])
       if (!address) return html
-      const url = new URL(address)
-      if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
-        throw new Error('VITE_PUBLIC_URL 需要站点地址，请勿包含凭据、查询参数或片段')
-      }
-      if (!url.pathname.endsWith('/')) url.pathname += '/'
+      const {site:url, endpoint} = shareUrls(address, signUrl)
       const thumb = new URL('wechat/thumb.jpg', url)
       return {
         html: html.replace('content="./wechat/thumb.jpg"', () => 'content="' + thumb.href + '"'),
-        tags: [{ tag: 'meta', attrs: { property: 'og:url', content: url.href } }],
+        tags: [
+          { tag: 'meta', attrs: { property: 'og:url', content: url.href } },
+          { tag: 'meta', attrs: { name: 'wechat-sign-url', content: endpoint.href } },
+        ],
       }
     },
   }],

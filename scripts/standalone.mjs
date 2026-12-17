@@ -20,9 +20,9 @@ const icon = (await readFile('public/sail.svg')).toString('base64')
 const license = await readFile(new URL('../LICENSE', import.meta.resolve('three')), 'utf8')
 const projectLicense = await readFile('LICENSE', 'utf8')
 const page = (await readFile('index.html', 'utf8'))
-  // The single-file edition travels without the online gallery.
+  // Keep the offline edition independent of the SDK and signature service.
   .replace(/^[ \t]*<meta property="og:image.*\n/gm, '')
-  .replace(/<a id="wechat-link"[\s\S]*?<\/a>/, '')
+  .replace('<script type="module" src="/src/wechat.ts"></script>', '')
   .replace('./sail.svg', 'data:image/svg+xml;base64,' + icon)
   .replace('</head>', () => '<style>' + css.source + '</style></head>')
   .replace('<script type="module" src="/src/main.ts"></script>', () =>
