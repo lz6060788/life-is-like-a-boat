@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/standalone.mjs",
     "preview": "vite preview",
+    "wechat:serve": "node --env-file=.env.production --env-file-if-exists=.env.wechat.local server/wechat-server.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },
   "dependencies": {
