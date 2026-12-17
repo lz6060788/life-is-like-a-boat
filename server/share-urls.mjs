@@ -1,11 +1,14 @@
-// Only the gateway knows the upstream address. The browser always posts
-// under the game's deployment directory, including on index.html visits.
-export function shareUrls(publicUrl) {
-  const site = new URL(publicUrl)
-  if (site.protocol !== 'https:' || site.username || site.password ||
-      /[?#]/.test(site.href) || site.pathname.startsWith('//')) {
-    throw new Error('VITE_PUBLIC_URL 应是 HTTPS 地址，不能包含凭据、查询参数、片段或以双斜线开头的路径')
+// Shared by the static build and the signature service. Only public addresses
+// are passed to Vite. The two endpoints can use different HTTPS origins.
+export function shareUrls(publicUrl, signUrl) {
+  function check(url, key) {
+    if (url.protocol !== 'https:' || url.username || url.password || /[?#]/.test(url.href)) {
+      throw new Error(key + ' 应是 HTTPS 地址，不能包含凭据、查询参数或片段')
+    }
+    return url
   }
+  const site = check(new URL(publicUrl), 'VITE_PUBLIC_URL')
   if (!site.pathname.endsWith('/')) site.pathname += '/'
-  return { site, signPath: site.pathname + 'api/wechat/sign' }
+  const endpoint = check(new URL(signUrl || 'api/wechat/sign', site), 'VITE_WECHAT_SIGN_URL')
+  return { site, endpoint }
 }

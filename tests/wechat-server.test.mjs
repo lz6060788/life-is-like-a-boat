@@ -7,10 +7,10 @@ const publicUrl = 'https://static.theirises.cn/life-is-like-a-boat/'
 const origin = new URL(publicUrl).origin
 const response = { appId:'wx-test', nonceStr:'abc', timestamp:1700000000, signature:'a'.repeat(40) }
 
-async function fixture(t) {
+async function fixture(t, signUrl) {
   const pages = []
   const server = wechatServer({
-    publicUrl, sign:async url => { pages.push(url); return response },
+    publicUrl, signUrl, sign:async url => { pages.push(url); return response },
   })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
@@ -46,16 +46,24 @@ test('only signs exact game pages and preserves the full original WeChat query',
   assert.deepEqual(pages,valid)
 })
 
-test('the standalone server accepts only the original same-origin POST route without CORS', async t=>{
-  const {pages, post, base} = await fixture(t)
-  const endpoint = base+'/life-is-like-a-boat/api/wechat/sign'
-  const options = await fetch(endpoint,{method:'OPTIONS',headers:{origin}})
-  assert.equal(options.status,405)
-  assert.equal(options.headers.get('access-control-allow-origin'),null)
-  assert.equal((await post(publicUrl,{path:'/api/wechat/sign'})).status,404)
-  const result = await post(publicUrl)
+test('a separate signing host permits preflight only for the game site', async t=>{
+  const {pages, post, base} = await fixture(t,'https://blog.theirises.cn/api/wechat/sign')
+  const path = '/api/wechat/sign'
+  const endpoint = base+path
+  const options = await fetch(endpoint,{method:'OPTIONS',headers:{
+    origin,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'content-type',
+  }})
+  assert.equal(options.status,204)
+  assert.equal(options.headers.get('access-control-allow-origin'),origin)
+  assert.equal(options.headers.get('access-control-allow-methods'),'POST')
+  assert.equal(options.headers.get('access-control-allow-headers').toLowerCase(),'content-type')
+  assert.equal(options.headers.get('access-control-allow-credentials'),null)
+  assert.deepEqual(pages,[])
+  const result = await post(publicUrl,{path})
   assert.deepEqual(await result.json(),response)
-  assert.equal(result.headers.get('access-control-allow-origin'),null)
+  assert.equal(result.headers.get('access-control-allow-origin'),origin)
+  assert.equal(result.headers.get('access-control-allow-credentials'),null)
+  assert.equal((await post(publicUrl,{path,headers:{origin:'https://example.org'}})).status,403)
   assert.equal((await fetch(endpoint,{method:'OPTIONS',headers:{origin:'https://example.org'}})).status,403)
   assert.equal((await fetch(endpoint)).status,405)
   assert.deepEqual(pages,[publicUrl])

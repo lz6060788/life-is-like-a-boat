@@ -30,7 +30,7 @@ async function sign(page:Page, endpoint:string, url:string):Promise<Signature> {
   try {
     const res = await page.fetch(endpoint, {
       method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({url}),
-      mode:'same-origin', credentials:'omit', cache:'no-store', redirect:'error', signal:controller.signal,
+      mode:'cors', credentials:'omit', cache:'no-store', redirect:'error', signal:controller.signal,
     })
     if (!res.ok) throw new Error('No signature')
     const {appId,timestamp,nonceStr,signature} = await res.json()
@@ -52,7 +52,7 @@ export async function prepareWechat(page:Page) {
   const endpoint = meta('name="wechat-sign-url"')
   const link = meta('property="og:url"')
   const imgUrl = meta('property="og:image"')
-  if (!endpoint?.startsWith('/') || endpoint.startsWith('//') || !link || !imgUrl) return
+  if (!endpoint || !link || !imgUrl) return
 
   // WeChat signs the exact launch URL without its fragment. Share a clean
   // canonical game URL instead of forwarding analytics or session parameters.
