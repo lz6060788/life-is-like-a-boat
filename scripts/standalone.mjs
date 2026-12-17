@@ -22,10 +22,9 @@ const projectLicense = await readFile('LICENSE', 'utf8')
 const page = (await readFile('index.html', 'utf8'))
   // Keep the offline edition independent of the SDK and signature service.
   .replace(/^[ \t]*<meta property="og:image.*\n/gm, '')
-  .replace('<script type="module" src="/src/wechat.ts"></script>', '')
   .replace('./sail.svg', 'data:image/svg+xml;base64,' + icon)
   .replace('</head>', () => '<style>' + css.source + '</style></head>')
-  .replace('<script type="module" src="/src/main.ts"></script>', () =>
+  .replace('<script type="module" src="/src/entry.ts"></script>', () =>
     '<script>/*!\n' + projectLicense + '\n' + license + '\n*/\n' +
     js.code.replaceAll('</script', '<\\/script') + '</script>')
 if (page.includes('src="/src/') || !page.includes('<script>')) throw new Error('HTML entry has changed')

@@ -98,7 +98,6 @@ dialog:has(#routes:not([hidden])){width:min(495px,94vw);max-height:94dvh}
 @media(max-width:509px){.route-list svg{height:35px}.route-list button{gap:3px}}
 @media(max-width:360px){.route-list button{font-size:12px;letter-spacing:0}.route-list svg{width:58px}}
 @media(max-width:450px),(max-height:600px){dialog[aria-labelledby="guide-title"]{padding:22px}.route-list{gap:7px}.route-list button{padding:8px 0}dl div{padding:7px 0}}
-#loading{position:fixed;inset:0;display:grid;place-items:center;font:18px SimSun,serif;letter-spacing:.16em;background:#15597d;pointer-events:none;transition:opacity .4s}
 @media(pointer:coarse),(max-width:670px){
   #minimap{width:clamp(104px,26vw,136px);top:calc(max(var(--pad),env(safe-area-inset-top)) + 46px)}
   header{gap:8px}.mark{width:33px}h1{font-size:17px}#coords{letter-spacing:.04em;font-size:10px;margin-top:4px}

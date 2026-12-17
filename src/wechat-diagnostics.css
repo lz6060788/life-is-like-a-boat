@@ -1,0 +1,34 @@
+.wx-report {
+  box-sizing: border-box;
+  width: min(100%, 510px);
+  margin: 0 auto;
+  padding: max(36px, env(safe-area-inset-top)) 20px 36px;
+  color: #163c4d;
+  font: 15px/1.6 system-ui, sans-serif;
+}
+body:has(> .wx-report) { margin: 0; background: #edf6f6; }
+.wx-report header, .wx-report nav { display: flex; align-items: center; gap: 16px; }
+.wx-report img { border-radius: 16px; }
+.wx-report h1 { margin: 0; font-size: 24px; }
+.wx-report small, .wx-report p { color: #486970; }
+.wx-report dl {
+  margin: 24px 0 16px;
+  padding: 6px 18px;
+  display: grid;
+  grid-template-columns: 6em 1fr;
+  background: white;
+  border-radius: 18px;
+  box-shadow: 0 8px 26px #194a5d0a;
+}
+.wx-report dt, .wx-report dd { margin: 0; padding: 14px 0; border-top: 1px solid #e4efee; }
+.wx-report dt:first-child, .wx-report dt:first-child + dd { border: 0; }
+.wx-report dt { font-weight: 600; }
+.wx-report dd { color: #086766; overflow-wrap: anywhere; }
+.wx-report dd.error { color: #aa3919; }
+.wx-report p { font-size: 13px; }
+.wx-report nav { margin-top: 22px; }
+.wx-report button, .wx-report a {
+  flex: 1; border-radius: 12px; padding: 11px 0; text-align: center; font: inherit;
+  text-decoration: none; color: #15597d; border: 1px solid #b1d1da; cursor: pointer;
+}
+.wx-report button { background: #15597d; border-color: #15597d; color: white; }

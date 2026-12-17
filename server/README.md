@@ -43,6 +43,20 @@ curl -i 'https://blog.theirises.cn/api/wechat/sign' \
 
 调整文案时修改 `index.html` 的 `og:title`、`og:description`，并同步备用宣传材料。替换缩略图时更新 `public/wechat/thumb.jpg`。
 
+## 微信内排查
+
+部署后，在手机微信里打开[微信分享诊断](https://static.theirises.cn/life-is-like-a-boat/?wxdebug=1)。页面标题为「浮舟 · 微信分享诊断」，此模式不启动 3D 游戏。普通浏览器会显示微信内打开的提示，不会发起签名请求。如果仍看到游戏，检查线上首页是否更新，并确认加载了包含 `wxdebug` 的脚本。部署时先上传 `assets/`，再更新 `index.html` 并刷新首页缓存。
+
+也可用 [#wxdebug](https://static.theirises.cn/life-is-like-a-boat/#wxdebug) 验证不带查询参数的首页。片段不会进入签名。两种模式的分享链接都指向干净的游戏首页。无需实际发表朋友圈。
+
+| 诊断结果 | 应检查的环节 |
+| --- | --- |
+| 网页签名显示 HTTP 错误或网络错误 | 博客签名接口、跨域响应头、页面白名单 |
+| 微信校验显示 invalid url domain | 签名所用公众号的 JS 接口安全域名是否覆盖游戏站点 |
+| 微信校验显示 invalid signature | 当前地址与签名原文、票据来源、时间戳 |
+| 朋友圈显示 permission denied | 在对应账号后台核对微信认证状态和 JS-SDK 分享接口权限，参考[微信官方权限表](https://developers.weixin.qq.com/doc/service/guide/h5/jssdk.html) |
+| 朋友圈显示微信已接受分享配置 | 表示设置回调成功，最终预览仍需在微信菜单中确认。可对比好友分享和不同设备的预览 |
+
 ## 可选的独立签名服务
 
 使用其他部署环境时，也可运行仓库的 Node.js 签名服务。准备 Node.js 22.17 或更新的 22.x / 24.x，保留 `server/`、`package.json` 和 `.env.production`，在服务端注入 `WECHAT_APP_ID` 和 `WECHAT_APP_SECRET`，运行 `npm run wechat:serve`。默认监听 `127.0.0.1:8787`，可用 `WECHAT_PORT` 修改端口。让 HTTPS 入口将签名路径原样转发到此进程。构建和服务端的 `VITE_PUBLIC_URL`、`VITE_WECHAT_SIGN_URL` 应保持一致，后者决定监听路径。两端都将 `VITE_WECHAT_SIGN_URL` 显式设为空字符串时，签名路径将相对于游戏目录解析为 `api/wechat/sign`。

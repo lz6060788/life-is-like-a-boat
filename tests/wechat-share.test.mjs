@@ -147,3 +147,72 @@ test('signature and CDN failures leave the title available without any wx.config
   }
   assert.equal(warn.mock.callCount(),3)
 })
+
+function diagnosticGame() {
+  const fixture = game()
+  const {page} = fixture
+  page.location.href = root+'?wxdebug=1&private=player-data'
+  const nodes = []
+  const output = {body:{get textContent(){return nodes.map(n=>n.textContent).join(' ')}}}
+  const list = {append(...row){nodes.push(...row)}}
+  page.document.createElement = ()=>({querySelector:tag=>tag==='dl' ? list : {}})
+  page.document.body = {replaceChildren(panel){output.panel=panel}}
+  page.fetch = async ()=>Response.json({
+    appId:'test-app-id',timestamp:1700000000,nonceStr:'private-nonce',signature:'a'.repeat(40),
+  })
+  return {...fixture,output}
+}
+
+test('debug view separates config denial from ready and hides all private data',async t=>{
+  const warn = t.mock.method(console,'warn',()=>{})
+  const {page,sdk,calls,output} = diagnosticGame()
+  await prepareWechat(page)
+  assert.equal(output.panel.className,'wx-report')
+  assert.match(output.body.textContent,/已收到签名/)
+  sdk.reject({errMsg:'config:invalid signature private-nonce',signature:'a'.repeat(40)})
+  sdk.activate()
+  assert.match(output.body.textContent,/微信校验.*invalid signature/)
+  assert.deepEqual(calls.map(([type])=>type),['script','config'])
+  assert.doesNotMatch(output.body.textContent+JSON.stringify(warn.mock.calls[0].arguments),
+    /private-nonce|player-data|test-app-id|a{40}/)
+})
+
+test('debugging the canonical URL via hash distinguishes the timeline and chat callbacks',async t=>{
+  t.mock.method(console,'warn',()=>{})
+  const {page,sdk,calls,output} = diagnosticGame()
+  page.location.href = root+'#wxdebug'
+  const fetch = page.fetch
+  let signed
+  page.fetch = (url,options)=>{signed=JSON.parse(options.body).url; return fetch()}
+  await prepareWechat(page)
+  assert.equal(signed,root)
+  sdk.activate()
+  calls[2][1].fail({errMsg:'updateTimelineShareData:fail permission denied'})
+  calls[3][1].success()
+  assert.match(output.body.textContent,/朋友圈.*permission denied/)
+  assert.match(output.body.textContent,/好友.*微信已接受分享配置/)
+  assert.equal(calls[2][1].link,root)
+})
+
+test('the diagnostic view is opt-in and reports signer failures without echoing responses',async t=>{
+  t.mock.method(console,'warn',()=>{})
+  const {page,output} = diagnosticGame()
+  page.location.href=root
+  await prepareWechat(page)
+  assert.equal(output.panel,undefined)
+  page.location.href=root+'?wxdebug=1'
+  page.fetch=async()=>Response.json({error:'private-data'},{status:403})
+  await prepareWechat(page)
+  assert.match(output.body.textContent,/网页签名.*403/)
+  assert.doesNotMatch(output.body.textContent,/private-data/)
+})
+
+test('an external browser shows the full debug page without loading WeChat or signing',async ()=>{
+  const {page,calls,output} = diagnosticGame()
+  page.navigator.userAgent='Safari'
+  await prepareWechat(page)
+  assert.equal(page.document.title,'浮舟 · 微信分享诊断')
+  assert.equal(output.panel.className,'wx-report')
+  assert.match(output.body.textContent,/请在手机微信内打开/)
+  assert.deepEqual(calls,[])
+})
