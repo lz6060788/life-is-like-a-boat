@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import oceanShader from './ocean.glsl?raw'
 import { createReflections } from './reflections'
+import { createSnow } from './snow'
 import { hash, lerp, smooth } from './noise'
 import { city, hole } from './wonders/banks'
 import { heading, phantomPass } from './wildlife/phantom'
@@ -65,6 +66,7 @@ export function createOcean(renderer: THREE.WebGLRenderer, camera: THREE.Perspec
     sceneColor: { value: target.texture }, sceneDepth: { value: target.depthTexture },
     animalColor: { value: animals.texture }, animalDepth: { value: animals.depthTexture },
     hasAnimals: { value: false },
+    winter: { value: false },
     phases: { value: new THREE.Vector3() },
     surfaceTex: { value: map }, clock: { value: 0 }, eye: { value: camera.position },
     rayMatrix: { value: new THREE.Matrix4() },
@@ -90,9 +92,18 @@ export function createOcean(renderer: THREE.WebGLRenderer, camera: THREE.Perspec
   const post = new THREE.Scene()
   const lights = createReflections(map,target.depthTexture!,animals.depthTexture!)
   post.add(quad,lights.mesh)
+  let snow: ReturnType<typeof createSnow> | undefined
   const flat = new THREE.Camera()
   return {
     map,
+    setChristmas(enabled: boolean) {
+      uniforms.winter.value = enabled
+      if (enabled && !snow) {
+        snow = createSnow(target.depthTexture!, animals.depthTexture!)
+        post.add(snow.mesh)
+      }
+      if (snow) snow.mesh.visible = enabled
+    },
     resize() {
       const size = renderer.getDrawingBufferSize(uniforms.pixels.value)
       target.setSize(size.x, size.y)
@@ -123,7 +134,8 @@ export function createOcean(renderer: THREE.WebGLRenderer, camera: THREE.Perspec
       uniforms.rayMatrix.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
       const a = boat.rotation.y
       uniforms.hull.value.set(boat.position.x, boat.position.z, Math.sin(a), Math.cos(a))
-      lights.update(scene,camera,t,swimmers!==null,phases.z)
+      lights.update(scene,camera,t,swimmers!==null,uniforms.winter.value ? .43 + .57*phases.z : phases.z)
+      if (snow?.mesh.visible) snow.update(camera,t,phases.z,swimmers!==null,uniforms.pixels.value.y)
       renderer.render(post, flat)
     },
   }

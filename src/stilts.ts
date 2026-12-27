@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { lanterns } from './lanterns.ts'
+import { seasonalLights } from './christmas-lights.ts'
 
 // Decks and the connecting walkways share a waterline layout with the collision hulls.
 const decks = [
@@ -174,8 +175,10 @@ export function createStilts(): THREE.Group {
     light(end*.4,.85,front+.28,1.57,.21,true)
   }
 
+  const eaves: {frame: THREE.Matrix4, peak: number, run: number, depth: number}[] = []
   function gable(w: number, d: number, peak: number, tiles: number[], paint: number) {
     const run = w/2+.32, depth = d/2+.33
+    eaves.push({frame:pose.clone(), peak, run, depth})
     const shoulder = peak + (2.88-peak)*w/(2*run)
     box(0,(shoulder+2.98)/2,0,w,shoulder-2.98,d,paint)
     for (const s of [-1,1]) {
@@ -288,7 +291,25 @@ export function createStilts(): THREE.Group {
   const group = new THREE.Group()
   group.add(mesh)
   const illuminate = lights.install(group)
-  group.userData.update = (_time: number, night = 0) => illuminate(night)
+  const garland = seasonalLights(group, bulbs => {
+    // Trace the two gables in their local frames, then follow the pier bunting.
+    for (const {frame, peak, run, depth} of eaves) {
+      for (let i=-5; i<=5; i++) {
+        const t = i/5
+        const p = new THREE.Vector3(run*t,peak+(2.88-peak)*Math.abs(t),depth+.12)
+        bulbs.add(p.applyMatrix4(frame), i===0 ? .195 : .135, i+6)
+      }
+    }
+    for (let i=0; i<=10; i++) {
+      const [x,y,z] = line(i/10)
+      bulbs.add(new THREE.Vector3(x,y+.04,z+.06),.132,i)
+    }
+  })
+  group.userData.setChristmas = garland.setChristmas
+  group.userData.update = (time: number, night = 0) => {
+    illuminate(night)
+    garland.update(time,night)
+  }
   group.userData.update(0)
   return group
 }

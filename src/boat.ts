@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { christmasRig } from './boat-christmas.ts'
 import { lanterns } from './lanterns.ts'
 
 type Point = [number, number, number]
@@ -136,15 +137,20 @@ function buildHull(boat: Joinery) {
 
 // The luff stays fixed. Vary camber across the cloth and keep the sewn seams
 // on the same moving surface so they never flicker at a distance.
+const sailWidth = (v: number) => 1 - v * 0.98
+
 function cloth(material: THREE.Material, columns: number, rows: [number, number][]) {
   const geometry = new THREE.BufferGeometry()
   const positions = new THREE.BufferAttribute(new Float32Array(rows.length * (columns + 1) * 3), 3)
   positions.setUsage(THREE.DynamicDrawUsage)
-  const colors: number[] = [], indices: number[] = []
-  rows.forEach(([, hex], j) => {
+  const colors: number[] = [], indices: number[] = [], uvs: number[] = []
+  rows.forEach(([v, hex], j) => {
     const color = new THREE.Color(hex)
     for (let i = 0; i <= columns; i++) {
       colors.push(color.r, color.g, color.b)
+      // Map the cut of the cloth before it billows, keeping the embroidery
+      // the same size towards the narrow head of the sail.
+      uvs.push(i / columns * sailWidth(v), v)
       if (j && i) {
         const p = j * (columns + 1) + i
         indices.push(p - columns - 2, p - columns - 1, p, p, p - 1, p - columns - 2)
@@ -154,6 +160,7 @@ function cloth(material: THREE.Material, columns: number, rows: [number, number]
   geometry.setIndex(indices)
   geometry.setAttribute('position', positions)
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
   const mesh = new THREE.Mesh(geometry, material)
   mesh.castShadow = true
   const point = new THREE.Vector3()
@@ -225,14 +232,28 @@ export function createBoat() {
   rig.add(mainsail.mesh, pennant.mesh)
   root.add(jib.mesh)
 
+  let festive: ReturnType<typeof christmasRig> | undefined
+  function setChristmas(enabled: boolean) {
+    if (enabled && !festive) {
+      festive = christmasRig(stations, mastZ)
+      root.add(festive.lights)
+    }
+    if (!festive) return
+    festive.lights.visible = enabled
+    mainsail.mesh.material = enabled ? festive.main : linen
+    jib.mesh.material = enabled ? festive.jib : linen
+    pennant.mesh.material = enabled ? festive.pennant : material
+  }
+
   function animate(time: number, speed: number, turn: number, night = 0) {
     lightStern(night)
+    if (festive?.lights.visible) festive.illuminate(night)
     linen.emissiveIntensity = .35-.15*night
     const wind = THREE.MathUtils.clamp(Math.abs(speed) / 10, 0, 1)
     const swell = 0.22 + 0.17 * wind + 0.04 * Math.sin(time * 2.3)
     rig.rotation.y = -0.48 + 0.115 * turn + 0.035 * Math.sin(time * 1.25)
     mainsail.shape((p, u, v) => {
-      const width = 1 - v * 0.98
+      const width = sailWidth(v)
       const belly = Math.sin(Math.PI * u) * width
       const flutter = Math.sin(4 * time + 8 * v) * u * Math.sin(Math.PI * v)
       p.set(swell * belly * (1 + v) + 0.041 * flutter,
@@ -240,7 +261,7 @@ export function createBoat() {
         0.038 + 2.09 * u * width)
     })
     jib.shape((p, u, v) => {
-      const w = u * (1 - v * 0.98)
+      const w = u * sailWidth(v)
       const arc = Math.sin(Math.PI * u) * (1 - v)
       p.set(-0.245 * w + 0.6 * swell * arc, 0.79 + 2.73 * v + 0.18 * w + 0.08 * arc,
         -2.118 + 1.566 * v + 1.25 * w)
@@ -252,5 +273,5 @@ export function createBoat() {
     })
   }
   animate(0, 0, 0)
-  return { root, animate }
+  return { root, animate, setChristmas }
 }

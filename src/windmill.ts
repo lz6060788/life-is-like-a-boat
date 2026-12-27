@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { Island } from './archipelago.ts'
+import { seasonalLights } from './christmas-lights.ts'
 import { lanterns } from './lanterns.ts'
 import { randomFrom } from './noise.ts'
 
@@ -123,11 +124,13 @@ export function createWindmill(isle: Island): THREE.Group {
   }
 
   // Fence rails, wheat and poppies follow the slope independently of the plinth.
+  const posts: THREE.Vector3[] = []
   for (const [start,end] of [[-1.94,.26],[1.04,2.33]]) {
     const count = Math.ceil(6*(end-start)/1.36)
     let last: THREE.Vector3 | undefined
     for (let i=0;i<=count;i++) {
       const post = ground(start+(end-start)*i/count,6.26+.09*Math.sin(i))
+      posts.push(post)
       fixed.box(post.clone().addScaledVector(up,.29),.13,1.02,.13,oak)
       fixed.box(post.clone().addScaledVector(up,.79),.15,.085,.15,linen)
       if (last) for (const h of [.31,.65]) {
@@ -185,9 +188,31 @@ export function createWindmill(isle: Island): THREE.Group {
   sails.rotation.x = tilt
   root.add(sails)
   const illuminate = lights.install(root)
+  // A fixed strand follows the eaves and fence. The other turns with the sails.
+  const trim = seasonalLights(root, bulbs => {
+    posts.forEach((p,i) => bulbs.add(p.clone().addScaledVector(up,.94),.21,i))
+    for (let i=0;i<16;i++) bulbs.add(polar(i*Math.PI/8,1.91,6.11),.15,2*i+1)
+    bulbs.add(vec(0,8.39,0),.31,2)
+  })
+  const blades = seasonalLights(sails, bulbs => {
+    bulbs.add(vec(0,0,.37),.24,1)
+    for (let i=0;i<4;i++) {
+      const a = i*Math.PI/2
+      for (let j=0;j<5;j++) {
+        const r = 1.2+j*.9
+        bulbs.add(vec(-r*Math.sin(a),r*Math.cos(a),.11),j===4 ? .21 : .145,j===4 ? 0 : 2*j+1)
+      }
+    }
+  })
+  root.userData.setChristmas = (enabled:boolean) => {
+    trim.setChristmas(enabled)
+    blades.setChristmas(enabled)
+  }
   root.userData.update = (t:number,night=0) => {
     sails.rotation.z = .72-.39*t-.065*Math.sin(.58*t)
     illuminate(night)
+    trim.update(t,night)
+    blades.update(t,night)
   }
   root.userData.update(0)
   return root

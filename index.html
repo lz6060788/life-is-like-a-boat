@@ -36,6 +36,13 @@
       <path d="M1 42q6 3 11 0t12 0 13 0 12 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
     </svg>
     <div><h1 id="region">月牙环礁</h1><div id="coords"></div></div>
+    <button id="christmas" type="button" aria-pressed="false" aria-keyshortcuts="C" title="切换雪天圣诞主题 (C)">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <g id="snow-axis"><path d="M12 1.5v21M9.3 4 12 6.4 14.7 4M9.3 20l2.7-2.4 2.7 2.4"/></g>
+        <use href="#snow-axis" transform="rotate(60 12 12)"/><use href="#snow-axis" transform="rotate(-60 12 12)"/>
+      </svg>
+      雪天圣诞<span aria-hidden="true"></span>
+    </button>
   </header>
   <nav aria-label="航行设置">
     <button id="atlas-open" title="浏览世界地图 (G)" aria-label="浏览世界地图" aria-controls="atlas" aria-keyshortcuts="G">
@@ -47,7 +54,7 @@
     <button aria-label="海上时光" title="海上时光 (T)" id="time" aria-haspopup="dialog">
       <svg viewBox="0 0 24 24"><g><circle cx="12" cy="12" r="4.6"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.3 1.3m11.4 11.4L19 19M5 19l1.3-1.3M17.7 6.3 19 5"/></g><path d="M19.9 14A8.4 8.4 0 0 1 10 3.8a8.5 8.5 0 1 0 9.9 10.2Z"/></svg>
     </button>
-    <button aria-label="开启海浪与动物声" title="开启海浪与动物声" id="sound" aria-pressed="false">
+    <button aria-label="开启环境音效" title="开启环境音效" id="sound" aria-pressed="false">
       <svg viewBox="0 0 24 24"><path d="M11 4 5.8 9H2.5v6h3.3l5.2 5z"/><path id="silent" d="m16 10 5 5m0-5-5 5"/><path id="playing" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>
     </button>
     <button type="button" aria-label="分享浮舟" title="分享浮舟" id="share">
@@ -257,6 +264,7 @@
         <div><dt>拉近 · 拉远</dt><dd>滚轮或双指缩放</dd></div>
         <div><dt>近海 · 远海导航</dt><dd>M 或点小地图</dd></div>
         <div><dt>自由浏览世界地图</dt><dd>G 或地球按钮</dd></div>
+        <div><dt>雪天圣诞主题</dt><dd>C 或左上角雪花</dd></div>
         <div><dt>返回月牙环礁</dt><dd>R</dd></div>
       </dl>
       <p>抛竿后等船旁出现感叹号，2 秒内收竿。重新掌舵或前进会结束垂钓。</p>

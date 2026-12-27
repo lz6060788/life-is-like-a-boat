@@ -5,6 +5,7 @@ uniform sampler2D sceneDepth;
 uniform sampler2D animalColor;
 uniform sampler2D animalDepth;
 uniform bool hasAnimals;
+uniform bool winter;
 uniform sampler2D surfaceTex;
 uniform float clock;
 uniform mat4 rayMatrix;
@@ -166,6 +167,11 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   vec3 tidal = mix(vec3(.17,.434,.47),vec3(.028,.283,.337),bay);
   vec3 moonlit = mix(tidal,vec3(.020,.095,.178),drop);
   sea = mix(sea,sunrise,dawn)*(1.-dusk-night) + sunset*dusk + moonlit*night;
+  if (winter) {
+    vec3 shallows = mix(vec3(.43,.77,.81),vec3(.06,.405,.53),bay);
+    vec3 fjord = mix(shallows,vec3(.037,.142,.277) + shelf*vec3(.043,.063,.116),drop);
+    sea = mix(sea,fjord * mix(vec3(1.),vec3(.29,.42,.56),night),.87 - .48*warm);
+  }
   sea += vec3(.024,.074,.073) * (lake - .47) + vec3(.016,.022,.027) * (shelf - .5);
   // Light filaments on the sandy floor, drifting independently of the surface.
   vec2 seabed = p + ray.xz * min(d, 6.) * .58;
@@ -284,6 +290,19 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
     result += gold*dusk*moving*(.25+.75*veil)*(.19+lake);
   }
 
+  if (winter) {
+    // Low winter sun and ribbons of reflected northern light, broken up by
+    // the same swell as the moon. Fade in the open water outside the reef.
+    float sky = night * openWater * moving * (.28 + .72 * vUv.y);
+    vec2 a = (p + 2.*curl + 1.4*normal) * vec2(.1,.051);
+    float band = a.y + .72*sin(a.x*.63 + .12*t) + .34*sin(a.x*1.7 + .21*t);
+    float veil = .5+.5*sin(3.3*band + .11*t);
+    vec3 polar = mix(vec3(.31,.12,.5),vec3(.024,.76,.51),.5+.5*sin(a.x+.14*t));
+    result += sky * polar * (.07 + .33*veil*veil) * (.32 + lake + .25*normal.x);
+    float gleam = exp(-12.*(view.x+.25)*(view.x+.25))*vUv.y;
+    result += vec3(.38,.163,.045)*skyWash*gleam*(1.-night-warm);
+  }
+
   // Two independent surf fronts with uneven, dissolving edges.
   float grains = seaNoise(p * .18 - flow * 1.22);
   float rim = d + tide + .068 * (grains - .5);
@@ -322,6 +341,14 @@ vec3 water(vec3 ray, vec2 p, float depth, float tide, float pixelScale) {
   result += foamLight * (1. - smoothstep(.0,.10,lap)) * grains * cap * .83;
   float wake = 1. - texture2D(sceneColor, vUv).a;
   result = mix(result, foamLight*vec3(.93,1.,1.), wake * surface);
+  if (winter) {
+    // Stars from the gunwale lights glimmer beside the hull and disperse
+    // along the existing wake. Keep fish and breaking crests visible.
+    float light = exp(-.84*abs(ellipse-1.14));
+    float trail = smoothstep(.015,.46,wake);
+    float stars = plankton(p*.55 + .04*curl,t*.78,pixelScale*.55);
+    result += vec3(1.,.56,.12)*surface*(.21*light + .42*trail + (light+trail)*stars);
+  }
   if(eventKind==EVENT_PHANTOM){
     vec2 a=ghostLocal(offset)+.48*normal+.22*curl;
     float veil=eventData.w*ghost.z*moving;
@@ -458,6 +485,12 @@ void main() {
   }
   if(eventKind==EVENT_RAIN || eventKind==EVENT_CLOUD || eventKind==EVENT_FOG || eventKind==EVENT_PHANTOM)
     color=weather(color,p,depth,pixelScale);
+  if (winter) {
+    // A little blue haze at the far edge, leaving the centre clear for fishing.
+    vec3 mist = mix(vec3(.76,.87,.95),vec3(.16,.25,.43),phases.z);
+    color = mix(color,mist,.012 + .085*smoothstep(.14,1.,screen.y));
+    color *= vec3(1.) - vec3(.26,.20,.12) * smoothstep(.57,1.56,dot(screen,screen));
+  }
   float vignette = dot(screen * vec2(.83, .78), screen * vec2(.83, .78));
   color = color * (1.036 - .096 * vignette) + vec3(.006,.007,.012);
   gl_FragColor = vec4(color, 1.);

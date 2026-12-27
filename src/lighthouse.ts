@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { randomFrom } from './noise.ts'
 import { lanterns } from './lanterns.ts'
+import { seasonalLights } from './christmas-lights.ts'
 
 const p = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 const up = p(0, 1, 0)
@@ -230,7 +231,19 @@ export function createLighthouse(): THREE.Group {
   }))
   rays.position.copy(lantern.position)
   root.add(rays)
+
+  // Wind the strand above the doorway, stopping below the rotating signal.
+  const garland = seasonalLights(root, bulbs => {
+    for (let i=0;i<=32;i++) {
+      const t = i/32, y = 2.65 + 4.88*t
+      bulbs.add(polar((.5+2*t)*tau,width(y)+.12,y),.15,i)
+    }
+    for (let i=0;i<16;i++) bulbs.add(polar(i*tau/16,1.41,8.08),.125,i%2 ? 1 : 2)
+    for (let i=0;i<6;i++) bulbs.add(p(.63+i*.4,2.61,.81),.115,i)
+  })
+  root.userData.setChristmas = garland.setChristmas
   root.userData.update = (time: number, night = 0) => {
+    garland.update(time,night)
     const angle = time*.83
     bearing.value.set(Math.sin(angle),Math.cos(angle))
     illuminate(night)

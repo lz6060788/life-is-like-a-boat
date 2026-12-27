@@ -11,6 +11,28 @@ header{gap:14px;filter:drop-shadow(0 1px 1px #092238ef) drop-shadow(0 1px 5px #0
 .mark{width:45px}
 h1,h2{font-family:"Songti SC",STSong,SimSun,serif;letter-spacing:.16em;font-size:21px;font-weight:600;line-height:1.25;margin:0}
 #coords{font:11px/1.2 Georgia,serif;font-variant-numeric:tabular-nums;letter-spacing:.115em;opacity:.96;margin-top:7px;text-shadow:0 0 2px #062131}
+#christmas{
+  position:absolute;top:calc(100% + 12px);left:0;pointer-events:auto;
+  display:flex;align-items:center;gap:7px;width:max-content;height:34px;
+  padding:0 11px;border-radius:20px;letter-spacing:.06em;font-size:13px;
+  color:#f4fcff;background:#103f56a8;border-color:#d6f3ff80
+}
+#christmas svg{width:18px;height:18px;stroke-width:1.7}
+#christmas span{width:24px;height:14px;border-radius:8px;padding:2px;background:#c5e6f15c}
+#christmas span:before{content:"";display:block;width:10px;height:10px;border-radius:50%;background:currentColor;transition:translate .2s}
+#christmas:is(:hover,:focus-visible){background:#155476}
+#christmas[aria-pressed=true]{color:#ffedc5;border-color:#ffe0a8cf;background:#9d263cf2}
+#christmas[aria-pressed=true]:is(:hover,:focus-visible){background:#bc3344}
+#christmas[aria-pressed=true] span{background:#ffe1a9}
+#christmas[aria-pressed=true] span:before{translate:10px 0;background:#922336}
+.christmas nav button{background-color:#103a49a8;border-color:#fff5df85}
+.christmas nav button:is(:hover,:focus-visible){background-color:#1b585dcf}
+.christmas #minimap,.christmas #tackle{border-color:#ffe0a3bd}
+.christmas #tackle{background:#0b3937e8}
+.christmas #tackle #cast[data-stage=idle]{color:#fff6dc;background:#af2b3e}
+.christmas #tackle #cast[data-stage=idle]:is(:hover,:focus-visible){background:#c73848}
+.christmas #cast kbd{border-color:#fff1cb73}
+.christmas #cast[data-stage=idle] svg path[stroke]{stroke:#b22e41}
 nav{gap:11px;pointer-events:auto}
 nav button{background-color:#0c476955}
 nav button[hidden]{display:none}
@@ -107,6 +129,8 @@ dialog:has(#routes:not([hidden])){width:min(495px,94vw);max-height:94dvh}
 @media(max-width:360px){.route-list button{font-size:12px;letter-spacing:0}.route-list svg{width:58px}}
 @media(max-width:450px),(max-height:600px){dialog[aria-labelledby="guide-title"]{padding:22px}.route-list{gap:7px}.route-list button{padding:8px 0}dl div{padding:7px 0}}
 @media(pointer:coarse),(max-width:670px){
+  #christmas{top:calc(100% + 9px);padding:0 9px;gap:5px;height:32px;font-size:12px}
+  #christmas svg{width:16px;height:16px}
   #minimap{width:clamp(104px,26vw,136px);top:calc(max(var(--pad),env(safe-area-inset-top)) + 46px)}
   header{gap:8px}.mark{width:33px}h1{font-size:17px}#coords{letter-spacing:.04em;font-size:10px;margin-top:4px}
   nav{gap:6px}nav button{width:34px;height:34px}nav svg{width:17px}

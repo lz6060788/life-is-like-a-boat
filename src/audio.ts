@@ -45,7 +45,7 @@ function waterLoop(ctx: AudioContext, hull: boolean) {
   return source
 }
 
-export type SeaCue = 'tern' | 'dive' | 'splash' | 'breath' | 'fluke'
+export type SeaCue = 'tern' | 'dive' | 'splash' | 'breath' | 'fluke' | 'bells'
 
 const cues = {
   tern:   { length: .29, gap: 2.6, gain: .056 },
@@ -53,6 +53,7 @@ const cues = {
   splash: { length: .92, gap: .42, gain: .81 },
   breath: { length: 2.1, gap: 3.2, gain: 1.05 },
   fluke:  { length: 1.6, gap: 2.1, gain: 1.12 },
+  bells:  { length: 1.24, gap: 14, gain: .155 },
 }
 
 // Short mono samples, generated on first use. Pan after synthesis so one
@@ -61,6 +62,24 @@ function cueBuffer(ctx: AudioContext, kind: SeaCue) {
   const rate = 24000, tau = Math.PI * 2
   const buffer = ctx.createBuffer(1, Math.round(rate * cues[kind].length), rate)
   const data = buffer.getChannelData(0)
+  if (kind === 'bells') {
+    // Loose metal pellets strike different shells in short, uneven clusters.
+    // Each impact excites several independently damped, inharmonic resonances.
+    for (const shake of [0, .27, .59]) {
+      for (let j=0; j<6; j++) {
+        const offset = Math.floor((shake + Math.random()*.116)*rate)
+        const scale = .88 + Math.random()*.24
+        const force = .07 + Math.random()*.13
+        for (let i=offset; i<data.length; i++) {
+          const t = (i-offset)/rate
+          const p = tau*scale*t
+          const ring = Math.sin(2137*p) + .71*Math.sin(3351*p) + .48*Math.sin(5698*p)
+          data[i] += force * ring * Math.min(1,t*900) * Math.exp(-t*(12+j*3))
+        }
+      }
+    }
+    return buffer
+  }
   let bass = 0, body = 0, spray = 0, phase = 0
   for (let i = 0; i < data.length; i++) {
     const t = i / rate, u = i / data.length
@@ -104,13 +123,17 @@ export class SeaAudio {
   private speed = -1
   private samples = new Map<SeaCue, AudioBuffer>()
   private nextCue = new Map<SeaCue, number>()
-  private playing = new Set<AudioBufferSourceNode>()
+  private playing = new Map<AudioBufferSourceNode, SeaCue>()
 
-  clearCues() {
+  clearCues(kind?: SeaCue) {
     // Don't resume half a splash, or play a delayed cry after returning.
-    for (const source of this.playing) source.stop()
-    this.playing.clear()
-    this.nextCue.clear()
+    for (const [source, cue] of this.playing) {
+      if (kind && cue !== kind) continue
+      source.stop()
+      this.playing.delete(source)
+    }
+    if (kind) this.nextCue.delete(kind)
+    else this.nextCue.clear()
   }
 
   private suspend(ctx: AudioContext) {
@@ -165,7 +188,7 @@ export class SeaAudio {
       pan.pan.value = .82 * dx / Math.hypot(8, distance)
       volume.gain.value = gain * level / (1 + (distance/27)**2)
       source.connect(pan).connect(volume).connect(this.master)
-      this.playing.add(source)
+      this.playing.set(source, kind)
       source.onended = () => {
         this.playing.delete(source)
         source.disconnect()

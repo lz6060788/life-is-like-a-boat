@@ -4,6 +4,7 @@ import {
 } from 'three'
 import type { Grove } from './archipelago.ts'
 import { randomFrom } from './noise.ts'
+import { fairyLights } from './christmas-lights.ts'
 
 type Random = (min?: number, max?: number) => number
 const tau = 2 * Math.PI
@@ -217,9 +218,40 @@ function grass(batch: Batch, base: Vector3, r: number, flower: boolean, rnd: Ran
   }
 }
 
-export function createGroves(sites: Grove[], height: (x: number, z: number) => number): Group {
+// Reuse each palm's footprint so the winter canopy follows the same rocks
+// and clearings, without consuming any of the island's random sequence.
+function spruce(batch: Batch, base: Vector3, h: number, bulbs?: ReturnType<typeof fairyLights>) {
+  const green = new Color(0x13604e), snow = new Color(0xe3f5ff), bark = new Color(0x684239)
+  const point = (a: number, r: number, y: number) => radial(a, r * h, y * h).add(base)
+  for (let tier = 0; tier < 5; tier++) {
+    const r = .31 - .048 * tier, y = .105 + .17 * tier
+    const n = 20 - 2 * tier
+    const top = point(0, 0, y + .326)
+    const limb = (i: number) => {
+      const a = i * tau / n + tier * 2.2 + base.x
+      const long = i % 2 === 0
+      return [point(a, r * (long ? 1 : .78), y + (long ? 0 : .062)),
+        point(a, r * (long ? .82 : .57), y + (long ? .092 : .15) + .018 * sin(3 * a))]
+    }
+    let [end, cap] = limb(0)
+    for (let i = 1; i <= n; i++) {
+      const [b, c] = limb(i)
+      if (bulbs && tier>0 && i%2===0) bulbs.add(b,.145,i/2+tier*3)
+      batch.triangle(end, cap, b, green, .67, 1.1, .91)
+      batch.triangle(b, cap, c, green, .91, 1.1, .86)
+      batch.triangle(cap, top, c, snow, .82, 1, .96)
+      end = b
+      cap = c
+    }
+  }
+  clump(batch, point(0,0,.083), h * .044, h * .23, bark, 0)
+  bulbs?.add(point(0,0,1.12),.24,2)
+}
+
+export function createGroves(sites: Grove[], height: (x: number, z: number) => number, decorate = false): Group {
   const group = new Group()
   const palms = new Batch(), bend: number[] = []
+  const trees: {base: Vector3, h: number}[] = []
   for (const site of sites) {
     const terrain = new Batch()
     const rnd = randomFor(site)
@@ -256,7 +288,17 @@ export function createGroves(sites: Grove[], height: (x: number, z: number) => n
       // On narrow spits the outer trunk would otherwise grow in the surf.
       const base = point(u, v)
       if (base.y < 0.2) base.copy(point(u * 0.52, v * 0.42))
-      if (base.y > 0.1) palm(palms, bend, base, lean, h, scale * (i === 2 ? 0.8 : 1), rnd)
+      if (base.y > 0.1) {
+        trees.push({base, h})
+        palm(palms, bend, base, lean, h, scale * (i === 2 ? 0.8 : 1), rnd)
+      }
+    }
+
+    // Leave the rock gardens intact in summer. In winter, a single lit tree
+    // breaks up the bare stretches of coast on the outlying islands.
+    if (decorate && !site.palms) {
+      const base = point(-side * .94, 0)
+      if (base.y > .2) trees.push({base, h: 5.35 * scale})
     }
 
     for (let i = 0; i < 42; i++) {
@@ -278,9 +320,9 @@ export function createGroves(sites: Grove[], height: (x: number, z: number) => n
     if (terrain.positions.length) group.add(terrain.mesh())
   }
 
-  if (bend.length) {
-    const canopy = palms.mesh()
-    const clock = { value: 0 }
+  const canopy = bend.length ? palms.mesh() : undefined
+  const clock = { value: 0 }
+  if (canopy) {
     canopy.geometry.setAttribute('bend', new Float32BufferAttribute(bend, 1))
     canopy.customDepthMaterial = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, side: DoubleSide })
     // Use the same displacement in the sun's shadow pass as in the colour pass.
@@ -295,8 +337,29 @@ export function createGroves(sites: Grove[], height: (x: number, z: number) => n
         transformed.z += bend * cos(phase * 0.79) * 0.04;`,
       )
     }
-    group.userData.update = (time: number) => { clock.value = time }
     group.add(canopy)
+  }
+  if (trees.length) {
+    let winter: Group | undefined
+    let twinkle: ((time: number, night: number) => void) | undefined
+    group.userData.update = (time: number, night = 0) => {
+      if (winter?.visible) twinkle?.(time,night)
+      else clock.value = time
+    }
+    group.userData.setChristmas = (enabled: boolean) => {
+      if (enabled && !winter) {
+        winter = new Group()
+        const pines = new Batch()
+        const bulbs = decorate ? fairyLights() : undefined
+        const tallest = trees.reduce((a,b) => a.h > b.h ? a : b)
+        for (const tree of trees) spruce(pines, tree.base, tree.h, tree===tallest ? bulbs : undefined)
+        winter.add(pines.mesh())
+        twinkle = bulbs?.install(winter)
+        group.add(winter)
+      }
+      if (canopy) canopy.visible = !enabled
+      if (winter) winter.visible = enabled
+    }
   }
   return group
 }

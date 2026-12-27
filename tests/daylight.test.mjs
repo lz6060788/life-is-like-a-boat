@@ -23,6 +23,22 @@ test('time can be held, paused, resumed across midnight and cycled back to noon'
   assert.equal(sky.hour,12)
 })
 
+test('seasonal palettes can be changed without moving the sun clock or releasing a held time', () => {
+  for (const preset of [null,'day','night']) {
+    const sky = new Daylight(preset)
+    const original = new Daylight(preset)
+    sky.christmas = true
+    sky.advance(0)
+    assert.notDeepEqual(sky.light.sky,original.light.sky)
+    assert.deepEqual(sky.phases,original.phases)
+    sky.advance(30)
+    original.advance(30)
+    sky.christmas = false
+    sky.advance(0)
+    assert.deepEqual(sky,original)
+  }
+})
+
 test('the sun crosses the island without abrupt changes of light direction', () => {
   const sky = new Daylight('dawn')
   assert.ok(sky.light.axis.x>0 && sky.phases.x>.99)

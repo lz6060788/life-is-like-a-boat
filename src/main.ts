@@ -18,6 +18,7 @@ import { banks, wonders } from './wonders/banks'
 import { createEvents, eventFocus, events, eventIds } from './events'
 import { createPageant } from './wildlife/pageant'
 import { createFishing } from './fishing'
+import { themeSwitch } from './theme'
 
 const canvas = document.querySelector<HTMLCanvasElement>('#sea')!
 const loading = document.getElementById('loading')!
@@ -66,6 +67,21 @@ const pageant=createPageant()
 encounters.reset(demoId)
 let zoom = wonder ? clamp(wonder.span/58,39/58,1.68) : demoId ? events[demoId].span/58 : departure ? 1.34 : routeZoom(preview)
 let sailing = !!(preview || departure), refresh = true
+const themeButton = document.querySelector<HTMLButtonElement>('#christmas')!
+const toggleTheme = themeSwitch(window, query.get('theme'), enabled => {
+  daylight.christmas = mapLight.christmas = enabled
+  boat.setChristmas(enabled)
+  world.setChristmas(enabled)
+  ocean.setChristmas(enabled)
+  if (!enabled) audio.clearCues('bells')
+  document.body.classList.toggle('christmas', enabled)
+  themeButton.setAttribute('aria-pressed', String(enabled))
+  refresh = true
+})
+themeButton.onclick = e => {
+  if (e.detail) themeButton.blur()
+  toggleTheme()
+}
 let overview = wonder || (demoId && eventFocus(demoId))
 let focusX = overview?.x ?? (sailing ? b.x : 0), focusZ = overview?.z ?? (sailing ? b.z : 3.6)
 const ui = controls(canvas, audio, zoom, daylight, fishing, () => { refresh = true }, name => {
@@ -172,6 +188,11 @@ function loop(now: number) {
   const {pitch,distance} = followPose(zoom,camera.aspect)
   const center = cameraFocus({x:focusX,z:focusZ},camera.aspect,pitch,distance)
   renderView(center.x,center.z,pitch,distance,distance*.3,distance*2.4+40,time,daylight)
+  // Only jingle on a pass across the listener, never during map previews.
+  const sleigh = world.sleigh
+  if (dt && sleigh && Math.abs(sleigh.x-b.x)<9 && Math.abs(sleigh.z-b.z)<45) {
+    audio.cue('bells',sleigh.x-b.x,sleigh.z-b.z)
+  }
   fishing.draw(boat.root,camera,time,zoom)
   encounters.update(dt,b,daylight.phases.z,wildlife.busy)
   if (demoId && !encounters.current) overview=undefined

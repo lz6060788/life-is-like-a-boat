@@ -19,6 +19,8 @@ import { banks, channel, submergedY } from './wonders/banks'
 import { buildReefArt } from './wonders/reef-art'
 import { waterfall } from './wonders/falls'
 import { ventBed } from './wonders/vent-bed'
+import { snowCover } from './snow'
+import { createChristmasHarbor } from './christmas'
 
 const soil = new THREE.Color('#fbe8c4')
 const damp = new THREE.Color('#d3bd99')
@@ -181,7 +183,7 @@ function scatter(isle: Island) {
   return mesh
 }
 
-function* build(isle: Place, root: THREE.Group) {
+function* build(isle: Place, root: THREE.Group, winter: THREE.IUniform<boolean>) {
   const floor = yield* terrain(isle)
   root.add(floor)
   yield
@@ -208,8 +210,21 @@ function* build(isle: Place, root: THREE.Group) {
   }
   yield
   for (const site of isle.sites) {
-    root.add(createGroves([site], isle.height))
+    root.add(createGroves([site], isle.height, isle.key !== 'home'))
     yield
+  }
+  if (!banks.includes(isle)) snowCover(root, floor, winter)
+  if (isle.key === 'home') {
+    let harbor: ReturnType<typeof createChristmasHarbor> | undefined
+    root.userData.setChristmas = (enabled: boolean) => {
+      if (enabled && !harbor) {
+        harbor = createChristmasHarbor()
+        root.userData.sleigh = harbor.sleigh
+        harbor.group.userData.update = harbor.update
+        root.add(harbor.group)
+      }
+      if (harbor) harbor.group.visible = enabled
+    }
   }
   isle.coral = []
   // These sculptures include their own coral gardens and clearings.
@@ -237,6 +252,15 @@ function free(group: THREE.Group) {
 
 export function createWorld(scene: THREE.Scene) {
   const loaded = new Map<string, { island: Place; root: THREE.Group; work?: Generator }>()
+  const winter = { value: false }
+  function dress(root: THREE.Group) {
+    root.userData.setChristmas?.(winter.value)
+    for (const part of root.children) part.userData.setChristmas?.(winter.value)
+  }
+  function setChristmas(enabled: boolean) {
+    winter.value = enabled
+    for (const { root, work } of loaded.values()) if (!work) dress(root)
+  }
 
   function stream(p: Point, range: number, immediate = false) {
     for (const island of scenery) {
@@ -244,7 +268,7 @@ export function createWorld(scene: THREE.Scene) {
       if (island.landmark === 'dolphins' || d > range+22 || loaded.has(island.key)) continue
       const root = new THREE.Group()
       root.position.set(island.x,0,island.z)
-      loaded.set(island.key,{island,root,work:build(island,root)})
+      loaded.set(island.key,{island,root,work:build(island,root,winter)})
     }
     const until = performance.now() + 4
     for (const [key, entry] of loaded) {
@@ -258,6 +282,7 @@ export function createWorld(scene: THREE.Scene) {
         while (urgent || performance.now() < until) {
           if (entry.work.next().done) {
             entry.work = undefined
+            dress(root)
             scene.add(root)
             break
           }
@@ -273,5 +298,10 @@ export function createWorld(scene: THREE.Scene) {
       for (const part of root.children) part.userData.update?.(time,night)
     }
   }
-  return { stream, animate }
+  return {
+    stream, animate, setChristmas,
+    get sleigh(): Point | undefined {
+      if (winter.value) return loaded.get('home')?.root.userData.sleigh
+    },
+  }
 }

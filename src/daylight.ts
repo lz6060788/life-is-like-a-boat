@@ -14,12 +14,15 @@ const day = palette(45,63,-33,0xfff4de,0xd6e4fa,0xacafc8,2.67,1.55)
 const dawn = palette(73,39,-48,0xffcb9b,0xdcc7f7,0x977fa1,2.6,1.29)
 const sunset = palette(-69,35,-47,0xffb460,0xc7d7f4,0x8d8ba0,3.24,1.18)
 const moon = palette(28,49,-56,0xa3d9ff,0x789fed,0x63749e,.99,.86)
+const winterDay = palette(51,40,-45,0xffcf9a,0xb5ccff,0xc9b1bd,2.52,1.34)
+const winterMoon = palette(28,49,-56,0xb1e7ff,0x99b1ff,0xb59ab2,1.16,.91)
 
 // The sky, the separate wildlife pass, the shadow camera and sea reflections
 // share one clock. Blend in linear light, keeping a positive light elevation.
 export class Daylight {
   hour = 12
   automatic = true
+  christmas = false
   readonly phases = new Vector3()
   readonly light = palette(45,63,-33,0,0,0,0,0)
 
@@ -45,12 +48,14 @@ export class Daylight {
     this.phases.set(a,b*(1-n),n)
     const warm = a+b, horizon = a>b ? dawn : sunset
     const l = this.light
-    l.axis.copy(day.axis).lerp(horizon.axis,warm).lerp(moon.axis,n).normalize()
-    l.key.copy(day.key).lerp(horizon.key,warm).lerp(moon.key,n)
-    l.sky.copy(day.sky).lerp(horizon.sky,warm).lerp(moon.sky,n)
-    l.ground.copy(day.ground).lerp(horizon.ground,warm).lerp(moon.ground,n)
-    l.sun = lerp(lerp(day.sun,horizon.sun,warm),moon.sun,n)
-    l.ambient = lerp(lerp(day.ambient,horizon.ambient,warm),moon.ambient,n)
+    const noon = this.christmas ? winterDay : day
+    const midnight = this.christmas ? winterMoon : moon
+    l.axis.copy(noon.axis).lerp(horizon.axis,warm).lerp(midnight.axis,n).normalize()
+    l.key.copy(noon.key).lerp(horizon.key,warm).lerp(midnight.key,n)
+    l.sky.copy(noon.sky).lerp(horizon.sky,warm).lerp(midnight.sky,n)
+    l.ground.copy(noon.ground).lerp(horizon.ground,warm).lerp(midnight.ground,n)
+    l.sun = lerp(lerp(noon.sun,horizon.sun,warm),midnight.sun,n)
+    l.ambient = lerp(lerp(noon.ambient,horizon.ambient,warm),midnight.ambient,n)
   }
 
   illuminate(key: DirectionalLight, sky: HemisphereLight) {

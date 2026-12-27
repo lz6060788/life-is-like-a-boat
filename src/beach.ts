@@ -89,6 +89,7 @@ export function createBeach(height: (x: number, z: number) => number): THREE.Gro
   }
 
   // Ten curved panels with a scalloped hem and exposed wooden finial.
+  const summerStart = parts.length
   const pole = sand(-3.33, -2.17)
   rod(pole, pole.clone().addScaledVector(up, 2.42), 0.042, timber)
   add(new THREE.SphereGeometry(0.087, 8, 5).translate(pole.x, pole.y + 2.41, pole.z), 0xf1b455)
@@ -150,6 +151,7 @@ export function createBeach(height: (x: number, z: number) => number): THREE.Gro
   rod(hat, hat.clone().addScaledVector(up, 0.14), 0.132, 0xe7ae5c)
   rod(hat.clone().addScaledVector(up, 0.04), hat.clone().addScaledVector(up, 0.08), 0.136, 0x9b493e)
 
+  const summer = parts.splice(summerStart)
   // Stone ring, ash and crossed pieces of charred driftwood.
   const pit = sand(1.05, -2.93)
   for (let i = 0; i < 12; i++) {
@@ -176,8 +178,11 @@ export function createBeach(height: (x: number, z: number) => number): THREE.Gro
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
   const mesh = new THREE.Mesh(mergeGeometries(parts), material)
   mesh.castShadow = mesh.receiveShadow = true
+  const lounging = new THREE.Mesh(mergeGeometries(summer), material)
+  lounging.castShadow = lounging.receiveShadow = true
+  group.userData.setChristmas = (enabled: boolean) => { lounging.visible = !enabled }
   const fire = createCampfire(pit,height)
-  group.add(mesh,fire)
+  group.add(mesh,lounging,fire)
   const illuminate = lamps.install(group)
   group.userData.update = (time:number,night=0) => {
     fire.userData.update(time,night)

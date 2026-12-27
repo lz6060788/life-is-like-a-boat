@@ -86,6 +86,7 @@ export function controls(canvas: HTMLCanvasElement, audio: SeaAudio, initialZoom
     if (clock.open) return
     if (e.code === 'KeyM' && !e.repeat) chart.open()
     if (chart.active) return
+    if (e.code === 'KeyC' && !e.repeat) byId('christmas').click()
     if (e.code === 'KeyR' && !e.repeat) home()
     if(e.code==='Space') {
       if(e.target instanceof HTMLButtonElement && e.target.id!=='cast') return
@@ -176,7 +177,7 @@ export function controls(canvas: HTMLCanvasElement, audio: SeaAudio, initialZoom
     sound.blur()
     const on = await audio.toggle()
     sound.setAttribute('aria-pressed', String(on))
-    sound.title = on ? '关闭海浪与动物声' : '开启海浪与动物声'
+    sound.title = on ? '关闭环境音效' : '开启环境音效'
     sound.setAttribute('aria-label',sound.title)
   }
   if (!document.fullscreenEnabled) full.style.display = 'none'
